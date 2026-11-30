@@ -166,7 +166,8 @@ function spokenWindow(name) {
 // "A-0007" على شباك 3 بتتقري "رقم A سبعة، شباك رقم ثلاثة"
 function speakText(r) {
   const [letter, num] = String(r.q).split('-');
-  return `رقم ${letter} ${Number(num) || num}، ${spokenWindow(r.winName)}`;
+  const n = Number(latinDigits(num));
+  return `رقم ${letter} ${Number.isInteger(n) && n > 0 ? arWords(n) : num}، ${spokenWindow(r.winName)}`;
 }
 function speak(text) {
   return new Promise((done) => {
