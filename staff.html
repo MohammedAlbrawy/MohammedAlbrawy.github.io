@@ -245,7 +245,12 @@ function showLogin(msg) {
 function shell() {
   const tabs = ROLE_TABS[S.user.role] || ['reception'];
   if (!tabs.includes(S.tab)) S.tab = tabs[0];
-  if (!S.cities.length) { root.innerHTML = '<main>' + alertBox('حسابك مش مربوط بأي مدينة. كلّم مدير المدينة.') + '</main>'; return; }
+  if (!S.cities.length) {
+    root.innerHTML = '<main>' + alertBox('عفواً .. هذا الحساب غير مرتبط بأي مدينة، يرجى التواصل مع مدير المدينة أو مدير النظام.')
+      + '<button id="back" type="button" class="btn" style="margin-top:12px">الرجوع لصفحة تسجيل الدخول</button></main>';
+    document.getElementById('back').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
+    return;
+  }
   root.innerHTML = `
     <header class="bar">
       <img src="icons/logo.png" alt="">
