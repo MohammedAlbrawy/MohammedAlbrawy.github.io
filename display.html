@@ -35,13 +35,15 @@
   header img { height: 7vh; width: 7vh; border-radius: 50%; background: #fff; padding: .4vh; }
   header .t { font-size: 2.6vh; color: var(--ink-2); line-height: 1.3; }
   header .t b { display: block; color: var(--ink); font-size: 3.6vh; }
-  header .clock { margin-inline-start: auto; font-size: 4.4vh; font-weight: 700; font-variant-numeric: tabular-nums; }
+  header .clock { margin-inline-start: auto; text-align: center; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  header .clock b { display: block; font-size: 4.6vh; font-weight: 700; }
+  header .clock span { font-size: 2.3vh; color: var(--ink-2); }
 
   .body { display: grid; grid-template-columns: 1.35fr 1fr; gap: 2vw; padding: 2.4vh 2.4vw; min-height: 0; }
   /* النداء الحالي: الحاجة الوحيدة اللي تشد العين */
   .call { background: var(--gold); color: var(--gold-ink); border-radius: 2.4vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3vh; min-height: 0; }
   .call .lbl { font-size: 3.4vh; font-weight: 500; }
-  .call .num { font-size: min(24vh, 15vw); line-height: 1; margin: 1.5vh 0; }
+  .call .num { font-size: min(24vh, 13vw); line-height: 1; margin: 1.5vh 0; white-space: nowrap; }
   .call .win { font-size: 6vh; font-weight: 700; line-height: 1.2; }
   .call .svc { font-size: 2.8vh; margin-top: 1vh; opacity: .8; }
   .call.idle { background: var(--panel); color: var(--ink-2); }
@@ -51,18 +53,22 @@
 
   .wins { background: var(--panel); border-radius: 2.4vh; padding: 2vh 2vw; display: flex; flex-direction: column; min-height: 0; }
   .wins h2 { margin: 0 0 1.2vh; font-size: 3vh; color: var(--ink-2); font-weight: 500; }
-  .wins ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .9vh; overflow: hidden; }
-  .wins li { display: flex; align-items: center; justify-content: space-between; gap: 1vw; padding: 1.1vh 1.2vw; border-radius: 1.4vh; background: var(--bg); }
-  .wins li .n { font-size: 3.2vh; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wins li .qno { font-size: 4.6vh; color: var(--green); }
+  /* كل الشبابيك لازم تبان: الصفوف بتتقسم على الارتفاع المتاح، والخط بيصغر معاها (--rh = ارتفاع الصف) */
+  .wins ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .7vh .8vw; overflow: hidden; flex: 1; min-height: 0; }
+  .wins li { display: flex; align-items: center; justify-content: space-between; gap: .8vw; padding: 0 1vw; border-radius: 1.2vh; background: var(--bg); min-height: 0; overflow: hidden; }
+  .wins li .n { flex: 1; min-width: 0; font-size: min(3.2vh, calc(var(--rh, 6vh) * .38), calc(var(--cw, 30vw) * .085)); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wins li .qno { flex: none; white-space: nowrap; font-size: min(4.6vh, calc(var(--rh, 6vh) * .52), calc(var(--cw, 30vw) * .1)); color: var(--green); }
   .wins li.hot { outline: .4vh solid var(--gold); }
   .wins li .qno.none { color: var(--line); }
 
   footer { display: flex; align-items: center; gap: 1.6vw; padding: 1.4vh 2.4vw; background: #082234; font-size: 2.8vh; color: var(--ink-2); }
-  footer .recent { display: flex; gap: 1.2vw; overflow: hidden; flex: 1; }
-  footer .recent span { white-space: nowrap; background: var(--panel); border-radius: 1vh; padding: .4vh 1vw; color: var(--ink); }
-  footer .recent .qno { color: var(--gold); margin-inline-end: .5vw; }
+  footer .wait { white-space: nowrap; }
   footer .wait b { color: var(--ink); font-size: 3.6vh; }
+  /* الشريط المتحرك: بيدخل من الشمال ويمشي يمين */
+  footer .ticker { flex: 1; position: relative; overflow: hidden; height: 5.4vh; }
+  footer .track { position: absolute; top: 0; left: 0; height: 100%; display: flex; gap: 1.2vw; white-space: nowrap; will-change: transform; }
+  footer .box { display: flex; align-items: center; gap: .9vw; background: var(--panel); border-radius: 1vh; padding: 0 1.3vw; color: var(--ink); }
+  footer .box .v { color: var(--gold); font-weight: 700; font-size: 3.4vh; }
   footer .off { color: #F08C84; }
   .voice { position: fixed; left: 12px; bottom: 8px; font-size: 12px; color: rgba(255,255,255,.45); }
   .voice.bad { left: 50%; transform: translateX(-50%); bottom: 64px; font-size: 18px; color: #10222F; background: #F6ECD5; border: 2px solid #C4952F; border-radius: 12px; padding: 10px 18px; max-width: 90vw; text-align: center; }
@@ -100,7 +106,7 @@
   </div>
   <footer>
     <div class="wait" id="wait"></div>
-    <div class="recent" id="recent"></div>
+    <div class="ticker" id="ticker"><div class="track" id="track"></div></div>
   </footer>
 </div>
 <div class="gate" id="gate"></div>
@@ -124,9 +130,12 @@ async function api(action, payload = {}) {
 
 // ---------- الساعة ----------
 function tick() {
-  document.getElementById('clock').textContent = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  const now = new Date();
+  const time = now.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Africa/Cairo' });
+  const date = now.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' });
+  document.getElementById('clock').innerHTML = `<b>${esc(time)}</b><span>${esc(date)}</span>`;
 }
-tick(); setInterval(tick, 10000);
+tick(); setInterval(tick, 1000);
 
 // ---------- الصوت ----------
 let ctx = null;
@@ -233,7 +242,7 @@ function render(prevN) {
   const call = document.getElementById('call');
   if (last) {
     call.className = 'call';
-    call.innerHTML = `<div class="lbl">الرقم المطلوب</div><div class="num qno">${esc(last.q)}</div><div class="win">${esc(last.winName)}</div>${last.svcName ? `<div class="svc">${esc(last.svcName)}</div>` : ''}`;
+    call.innerHTML = `<div class="lbl">الرقم المطلوب</div><div class="num qno">${esc(last.q)}</div><div class="win">${esc(last.winName)}</div>`;
     if (prevN !== null && last.n > prevN) { void call.offsetWidth; call.classList.add('flash'); }
   } else {
     call.className = 'call idle';
@@ -241,8 +250,51 @@ function render(prevN) {
   }
   document.getElementById('wins').innerHTML = state.windows.map((w) => `
     <li class="${last && last.win === w.id && w.current ? 'hot' : ''}"><span class="n">${esc(w.name)}</span><span class="qno ${w.current ? '' : 'none'}">${w.current ? esc(w.current) : '—'}</span></li>`).join('');
-  document.getElementById('wait').innerHTML = `في الانتظار <b>${arNum(state.waiting)}</b>`;
-  document.getElementById('recent').innerHTML = state.recent.slice(1, 6).map((r) => `<span><span class="qno">${esc(r.q)}</span>${esc(r.winName)}</span>`).join('');
+  fitWins();
+  if (!tickerOn) { tickerOn = true; runTicker(); }
+}
+
+// الشبابيك كلها تبان: عمود واحد لحد 10 شبابيك، وبعدها عمودين، والخط على قد ارتفاع الصف
+function fitWins() {
+  const ul = document.getElementById('wins');
+  const n = Math.max(1, state ? state.windows.length : 1);
+  const cols = n > 10 ? 2 : 1, rows = Math.ceil(n / cols);
+  ul.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  ul.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+  const gap = parseFloat(getComputedStyle(ul).rowGap) || 0;
+  ul.style.setProperty('--rh', Math.max(16, (ul.clientHeight - gap * (rows - 1)) / rows) + 'px');
+  const cgap = parseFloat(getComputedStyle(ul).columnGap) || 0;
+  ul.style.setProperty('--cw', (ul.clientWidth - cgap * (cols - 1)) / cols + 'px');
+}
+window.addEventListener('resize', () => state && fitWins());
+
+// ---------- الشريط المتحرك ----------
+// بيتبادل: "في الانتظار" (كل شباك وعدد المنتظرين له) ← بعد ما يخلص عرضه ← "يتم خدمة الأرقام" (كل شباك والرقم اللي عنده)
+let tickerOn = false, tickMode = 'wait';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function tickerContent(mode) {
+  const ws = state ? state.windows : [];
+  if (mode === 'wait') {
+    return { label: `في الانتظار <b>${arNum(state ? state.waiting : 0)}</b>`,
+      boxes: ws.map((w) => `<span class="box"><span>${esc(w.name)}</span><span class="v">${arNum(w.waiting || 0)}</span></span>`) };
+  }
+  return { label: 'يتم خدمة الأرقام:',
+    boxes: ws.filter((w) => w.current).map((w) => `<span class="box"><span>${esc(w.name)}</span><span class="v qno">${esc(w.current)}</span></span>`) };
+}
+function runTicker() {
+  let c = tickerContent(tickMode);
+  if (!c.boxes.length) { tickMode = tickMode === 'wait' ? 'serve' : 'wait'; c = tickerContent(tickMode); }
+  const wait = document.getElementById('wait'), box = document.getElementById('ticker'), track = document.getElementById('track');
+  if (failed < 3) wait.innerHTML = c.label;
+  track.innerHTML = c.boxes.join('');
+  const next = () => { tickMode = tickMode === 'wait' ? 'serve' : 'wait'; runTicker(); };
+  if (!c.boxes.length) { track.style.transform = ''; return setTimeout(next, 5000); }
+  if (reduceMotion) { track.style.transform = ''; return setTimeout(next, 10000); }
+  const W = box.clientWidth, T = track.scrollWidth;
+  const speed = Math.max(80, window.innerWidth * 0.07); // بكسل في الثانية
+  const anim = track.animate([{ transform: `translateX(${-T}px)` }, { transform: `translateX(${W}px)` }],
+    { duration: ((W + T) / speed) * 1000, easing: 'linear' });
+  anim.onfinish = next;
 }
 
 async function poll() {

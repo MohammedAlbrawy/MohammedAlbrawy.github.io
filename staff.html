@@ -514,6 +514,94 @@ async function run(btn, action, extra, okMsg) {
 let A = null;
 const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', cityadmin: 'مدير مدينة' };
 
+// ---------- تقرير موظفي الشبابيك (للأدمن العام بس) ----------
+// زمن الخدمة: من "نداء الرقم التالي" لحد "تم". الفاصل: من "تم" لحد النداء اللي بعده لنفس الموظف
+const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+const dur = (s) => (s === null || s === undefined || isNaN(s) ? '—' : arNum(Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0')));
+const RESULT_AR = { attended: 'تمت الخدمة', noshow: 'لم يحضر', transfer: 'تحويل' };
+let REP = null;
+
+function reportPanel() {
+  const d = cairoToday();
+  return `
+    <section class="panel" style="margin-top:18px" id="repP">
+      <h2>تقرير موظفي الشبابيك · ${esc(cityName())}</h2>
+      <p class="hint">زمن الخدمة من الضغط على «نداء الرقم التالي» حتى الضغط على «تم». والفاصل من الضغط على «تم» حتى نداء الرقم التالي لنفس الموظف (الفاصل الأكبر من ساعة يُعتبر استراحة ولا يدخل في المتوسط). الأزمنة بالدقيقة:الثانية.</p>
+      <form class="row" id="repF" style="align-items:flex-end">
+        <div><label for="rFrom">من</label><input type="date" id="rFrom" value="${d}" max="${d}"></div>
+        <div><label for="rTo">إلى</label><input type="date" id="rTo" value="${d}" max="${d}"></div>
+        <div style="flex:none;min-width:0"><button class="btn" id="repGo">عرض التقرير</button></div>
+        <div style="flex:none;min-width:0"><button type="button" class="btn ghost" id="repCsv" disabled>تحميل Excel (CSV)</button></div>
+      </form>
+      <div id="repOut" style="margin-top:14px"></div>
+    </section>`;
+}
+
+function bindReport() {
+  document.getElementById('repF').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('repGo'); busy(btn, 'جاري التحميل');
+    const out = document.getElementById('repOut');
+    try {
+      REP = await api('tellerReport', { cityId: S.cityId, from: document.getElementById('rFrom').value, to: document.getElementById('rTo').value });
+      idle(btn); renderReport();
+    } catch (err) { idle(btn); REP = null; out.innerHTML = alertBox(err.message); document.getElementById('repCsv').disabled = true; }
+  };
+  document.getElementById('repCsv').onclick = downloadReport;
+}
+
+function renderReport() {
+  const out = document.getElementById('repOut');
+  document.getElementById('repCsv').disabled = !REP.summary.length;
+  if (!REP.summary.length) { out.innerHTML = '<div class="empty-note">لا توجد بيانات للشبابيك في هذه الفترة.</div>'; return; }
+  const tot = REP.summary.reduce((a, r) => ({ served: a.served + r.served, noshow: a.noshow + r.noshow, transfer: a.transfer + r.transfer }), { served: 0, noshow: 0, transfer: 0 });
+  out.innerHTML = `
+    <div class="stats">
+      <div><b>${arNum(REP.summary.length)}</b><span>موظف</span></div>
+      <div><b>${arNum(tot.served)}</b><span>تمت خدمتهم</span></div>
+      <div><b>${arNum(tot.noshow)}</b><span>لم يحضر</span></div>
+      <div><b>${arNum(tot.transfer)}</b><span>تحويل</span></div>
+    </div>
+    <div class="scroll"><table class="tbl"><thead><tr>
+      <th>الموظف</th><th>الشبابيك</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th>
+      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th>
+    </tr></thead><tbody>
+    ${REP.summary.map((r) => `<tr>
+      <td><b>${esc(r.displayName)}</b><br><small class="hint"><bdi>${esc(r.username)}</bdi></small></td>
+      <td>${esc(r.windows)}</td><td>${arNum(r.served)}</td><td>${arNum(r.noshow)}</td><td>${arNum(r.transfer)}</td>
+      <td><b>${dur(r.avgService)}</b></td><td>${dur(r.minService)}</td><td>${dur(r.maxService)}</td>
+      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <details style="margin-top:12px"><summary>تفاصيل كل رقم (${arNum(REP.details.length)})</summary>
+      <div class="scroll"><table class="tbl"><thead><tr><th>اليوم</th><th>الموظف</th><th>الشباك</th><th>الكود</th><th>الخدمة</th><th>النداء</th><th>الانتهاء</th><th>النتيجة</th><th>المدة</th></tr></thead><tbody>
+      ${REP.details.map((d) => `<tr><td>${esc(d.date)}</td><td>${esc(d.displayName)}</td><td>${esc(d.windowName)}</td><td><bdi dir="ltr">${esc(d.code)}</bdi></td><td>${esc(d.serviceName)}</td>
+        <td>${esc((d.calledAt || '').slice(11))}</td><td>${esc((d.endedAt || '').slice(11))}</td><td>${esc(RESULT_AR[d.result] || d.result)}</td><td>${dur(d.seconds)}</td></tr>`).join('')}
+      </tbody></table></div>
+    </details>`;
+}
+
+function downloadReport() {
+  if (!REP) return;
+  const mmss = (s) => (s === null || s === undefined ? '' : Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0'));
+  const cell = (v) => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const lines = [
+    ['تقرير موظفي الشبابيك', REP.cityName, 'من ' + REP.from, 'إلى ' + REP.to],
+    [],
+    ['الموظف', 'اسم المستخدم', 'الشبابيك', 'تمت الخدمة', 'لم يحضر', 'تحويل', 'متوسط زمن الخدمة (د:ث)', 'أقل', 'أكبر', 'متوسط الفاصل بين تم والنداء التالي (د:ث)', 'إجمالي وقت الخدمة (د:ث)'],
+    ...REP.summary.map((r) => [r.displayName, r.username, r.windows, r.served, r.noshow, r.transfer, mmss(r.avgService), mmss(r.minService), mmss(r.maxService), mmss(r.avgGap), mmss(r.busy)]),
+    [],
+    ['اليوم', 'الموظف', 'الشباك', 'الكود', 'الخدمة', 'وقت النداء', 'وقت الانتهاء', 'النتيجة', 'المدة (ثانية)'],
+    ...REP.details.map((d) => [d.date, d.displayName, d.windowName, d.code, d.serviceName, d.calledAt, d.endedAt, RESULT_AR[d.result] || d.result, d.seconds ?? '']),
+  ];
+  // BOM علشان Excel يفتح العربي صح
+  const blob = new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'teller-report-' + REP.cityId + '-' + REP.from + (REP.to !== REP.from ? '_' + REP.to : '') + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
 async function showManage(msg, okMsg) {
   const main = document.getElementById('main');
   if (!A || A.city.id !== S.cityId) main.innerHTML = '<div class="empty-note"><span class="spinner"></span></div>';
@@ -571,7 +659,9 @@ async function showManage(msg, okMsg) {
           </tbody></table>
         </div>
       </section>
-    </div>`;
+    </div>
+    ${S.user.role === 'admin' ? reportPanel() : ''}`;
+  if (S.user.role === 'admin') bindReport();
 
   document.getElementById('addW').onsubmit = async (e) => {
     e.preventDefault();
