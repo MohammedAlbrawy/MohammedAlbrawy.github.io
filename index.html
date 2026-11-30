@@ -300,11 +300,11 @@ async function api(action, payload) {
   try {
     res = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action }, payload)) });
   } catch (_) {
-    throw new Error('مفيش اتصال بالإنترنت، اتأكد من النت وحاول تاني');
+    throw new Error('عفواً، لا يوجد اتصال بالإنترنت، يرجى التحقق من الاتصال والمحاولة مرة أخرى');
   }
-  const j = await res.json().catch(() => ({ ok: false, error: 'السيستم مش بيرد دلوقتي، حاول تاني بعد شوية' }));
+  const j = await res.json().catch(() => ({ ok: false, error: 'عفواً، النظام لا يستجيب حالياً، يرجى المحاولة مرة أخرى بعد قليل' }));
   if (!j.ok) {
-    if (/سجل دخول/.test(j.error || '') && typeof setSession === 'function') setSession(null);
+    if (/سجل دخول|تسجيل الدخول مرة أخرى/.test(j.error || '') && typeof setSession === 'function') setSession(null);
     throw new Error(j.error);
   }
   return j.data;
@@ -442,7 +442,7 @@ function showLogin(reason, msg) {
     const nid = normalizeDigits(nidEl.value);
     const err = nidError(nid);
     if (err) return showLogin(reason, err);
-    if (!pwEl.value) return showLogin(reason, 'اكتب كلمة السر');
+    if (!pwEl.value) return showLogin(reason, 'يرجى إدخال كلمة المرور');
     state.nid = nid;
     const btn = document.getElementById('go'); busy(btn, 'جاري الدخول');
     try {
@@ -455,7 +455,7 @@ function showLogin(reason, msg) {
   pwEl.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
 }
 
-const nameError = (n) => n.trim().split(/\s+/).length < 4 ? 'اكتب الاسم رباعي' : '';
+const nameError = (n) => n.trim().split(/\s+/).length < 4 ? 'يرجى كتابة الاسم رباعياً' : '';
 
 function showRegister(msg, vals = {}) {
   app.innerHTML = `
@@ -483,10 +483,10 @@ function showRegister(msg, vals = {}) {
     const pw = document.getElementById('pw').value, pw2 = document.getElementById('pw2').value;
     const nErr = nameError(v.name); if (nErr) return showRegister(nErr, v);
     const err = nidError(v.nid); if (err) return showRegister(err, v);
-    if (!/^01[0125]\d{8}$/.test(v.phone)) return showRegister('رقم الموبايل لازم يكون ١١ رقم ويبدأ بـ 010 أو 011 أو 012 أو 015', v);
+    if (!/^01[0125]\d{8}$/.test(v.phone)) return showRegister('يجب أن يتكون رقم الهاتف المحمول من ١١ رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015', v);
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email)) return showRegister('البريد الإلكتروني غير صحيح', v);
-    if (pw.length < 6) return showRegister('كلمة السر لازم ٦ حروف على الأقل', v);
-    if (pw !== pw2) return showRegister('كلمتين السر مش زي بعض', v);
+    if (pw.length < 6) return showRegister('يجب ألا تقل كلمة المرور عن ٦ أحرف', v);
+    if (pw !== pw2) return showRegister('عفواً، كلمتا المرور غير متطابقتين', v);
     const btn = document.getElementById('go'); busy(btn, 'جاري إنشاء الحساب');
     try {
       const r = await api('register', { name: v.name, nationalId: v.nid, phone: v.phone, email: v.email, password: pw });
@@ -530,7 +530,7 @@ function showDeleteAccount(msg) {
   document.getElementById('back').onclick = () => go('#/account');
   document.getElementById('go').onclick = async () => {
     const pw = document.getElementById('pw').value;
-    if (!pw) return showDeleteAccount('اكتب كلمة السر');
+    if (!pw) return showDeleteAccount('يرجى إدخال كلمة المرور');
     const btn = document.getElementById('go'); busy(btn, 'جاري الحذف');
     try {
       await api('deleteAccount', { token: session.token, password: pw });
@@ -661,7 +661,7 @@ function renderDays(msg) {
   const items = days.map((d) => ({ id: d.date, label: fmtDay(d.date), disabled: d.remaining === 0, full: d.remaining === 0,
     meta: d.remaining === 0 ? 'مكتمل' : d.remaining == null ? 'متاح' : `متاح ${arNum(d.remaining)} حجز` }));
   app.innerHTML = daysHead(msg) + `
-    ${open.length ? choiceList(items, state.date) : '<div class="empty">كل الأيام المتاحة اكتملت. جرّب تاني بكرة، بيتفتح يوم جديد كل يوم.</div>'}
+    ${open.length ? choiceList(items, state.date) : '<div class="empty">عفواً، اكتملت جميع الأيام المتاحة. يرجى المحاولة غداً، حيث يُفتح يوم جديد للحجز يومياً.</div>'}
     ${day ? `
       <div class="summary" id="sum">
         <div><span>الرقم القومي</span><b><bdi dir="ltr">${esc(state.nid)}</bdi></b></div>
@@ -782,13 +782,13 @@ function showMine({ bookings = [] } = {}, msg) {
         <button class="btn quiet print" data-code="${esc(b.code)}">طباعة</button>
         <button class="btn quiet cancel" data-code="${esc(b.code)}">إلغاء الحجز</button>
       </div>`).join('')
-      : '<div class="empty">مفيش حجوزات قائمة.</div>'}
+      : '<div class="empty">لا توجد حجوزات قائمة.</div>'}
     <button class="btn" id="new">${ICONS.calendar}حجز موعد جديد</button>`;
   drawCodes(84);
   document.getElementById('new').onclick = () => go('#/book');
   app.querySelectorAll('.print').forEach((btn) => btn.onclick = () => printCard(btn.dataset.code));
   app.querySelectorAll('.cancel').forEach((btn) => btn.onclick = async () => {
-    if (!confirm('متأكد إنك عايز تلغي الحجز ' + btn.dataset.code + '؟ المكان هيبقى متاح لغيرك.')) return;
+    if (!confirm('هل أنت متأكد من إلغاء الحجز ' + btn.dataset.code + '؟ سيصبح المكان متاحاً لغيرك.')) return;
     busy(btn, 'جاري الإلغاء');
     try { await api('cancel', Object.assign(who(), { code: btn.dataset.code })); showMine(await api('myBookings', who())); }
     catch (e) { idle(btn); showMine({ bookings }, e.message); }
@@ -805,7 +805,7 @@ configReady.catch(() => {});
 // نتأكد إن الجلسة لسه صالحة في الخلفية
 if (session) api('citizenMe', { token: session.token })
   .then((r) => setSession(Object.assign({}, session, { user: r.user })))
-  .catch((e) => { if (/سجل دخول/.test(e.message)) { setSession(null); route(); } });
+  .catch((e) => { if (/سجل دخول|تسجيل الدخول مرة أخرى/.test(e.message)) { setSession(null); route(); } });
 
 document.getElementById('yr').textContent = new Date().getFullYear().toLocaleString('ar-EG', { useGrouping: false });
 route();

@@ -192,7 +192,7 @@ async function api(action, payload = {}) {
   let j;
   try { j = await res.json(); } catch (_) { throw new Error('السيرفر مردش صح، حاول تاني.'); }
   if (!j.ok) {
-    if (/سجل دخول/.test(j.error || '')) { S = null; save(); stopPoll(); showLogin(j.error); }
+    if (/سجل دخول|تسجيل الدخول مرة أخرى/.test(j.error || '')) { S = null; save(); stopPoll(); showLogin(j.error); }
     throw new Error(j.error);
   }
   return j.data;
@@ -397,7 +397,7 @@ async function loadToday() {
       </div>
       ${bookings.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الدور</th><th>الخدمة</th><th>الحالة</th><th>الشباك</th></tr></thead><tbody>
         ${bookings.map((b) => `<tr><td class="qno">${esc(b.queueNo)}</td><td>${esc(b.serviceName)}</td><td><span class="tag ${esc(b.status)}">${esc(b.statusLabel)}</span></td><td>${esc(b.window || '')}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty-note">مفيش حجوزات النهارده.</div>'}`;
+      </tbody></table></div>` : '<div class="empty-note">لا توجد حجوزات اليوم.</div>'}`;
   } catch (e) { box.innerHTML = alertBox(e.message); }
 }
 
@@ -428,14 +428,14 @@ function renderTeller(msg, okMsg) {
   const main = document.getElementById('main');
   if (!main) return;
   const wins = Q.windows.filter((w) => w.active);
-  if (!wins.length) { main.innerHTML = `<div class="panel">${alertBox('مفيش شبابيك متسجلة للمدينة دي. مدير المدينة يضيفها من "إدارة المدينة".')}</div>`; return; }
+  if (!wins.length) { main.innerHTML = `<div class="panel">${alertBox('عفواً، لا توجد شبابيك مسجلة لهذه المدينة. يمكن لمدير المدينة إضافتها من "إدارة المدينة".')}</div>`; return; }
   const win = myWindow();
   if (!win) {
     main.innerHTML = `
       <section class="panel" style="max-width:520px;margin:0 auto">
         <h2>اختار الشباك اللي هتشتغل عليه</h2>
         <p class="hint">${esc(cityName())}</p>
-        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${Q.serving[w.id] ? 'فيه موظف شغال عليه دلوقتي' : 'فاضي'}</small></div><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
+        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${Q.serving[w.id] ? 'يوجد موظف يعمل عليه حالياً' : 'متاح'}</small></div><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
       </section>`;
     main.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { S.windowId = b.dataset.w; keepPrefs(); renderTeller(); });
     return;
@@ -480,7 +480,7 @@ function renderTeller(msg, okMsg) {
           <li><span class="qno">${esc(t.q)}</span>
             <div class="info">${esc(t.svcName)}<small>${t.from ? `<span class="from">محوّل من ${esc(t.from)}</span> · ` : ''}وصل ${ago(now - t.in)}</small></div>
             <button class="btn ghost small" data-call="${esc(t.code)}" ${cur ? 'disabled' : ''}>نداء</button></li>`).join('')}</ul>`
-          : '<div class="empty-note">مفيش حد في الانتظار للشباك ده.</div>'}
+          : '<div class="empty-note">لا يوجد منتظرون لهذا الشباك حالياً.</div>'}
       </section>
     </div>`;
   document.getElementById('chg').onclick = () => { S.windowId = ''; keepPrefs(); renderTeller(); };
@@ -489,13 +489,13 @@ function renderTeller(msg, okMsg) {
     if (b) b.onclick = () => run(b, action, extra, done);
   };
   act('call', 'tellerCall', {});
-  act('recall', 'tellerRecall', {}, 'اتنادى تاني على الشاشة');
+  act('recall', 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة');
   act('done', 'tellerFinish', { result: 'done' });
   act('noshow', 'tellerFinish', { result: 'noshow' });
   const xfer = document.getElementById('xfer');
   if (xfer) xfer.onclick = () => {
     const to = document.getElementById('xferTo').value;
-    if (!to) return renderTeller('اختار الشباك اللي هتحوّل له');
+    if (!to) return renderTeller('يرجى اختيار الشباك المراد التحويل إليه');
     run(xfer, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
   };
   main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => run(b, 'tellerCall', { code: b.dataset.call }));

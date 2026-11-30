@@ -236,7 +236,7 @@ async function gate() {
     const cfg = await api('config');
     g.innerHTML = `<div class="box"><h1>اختار المدينة</h1><select id="c">${cfg.cities.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button id="go">تشغيل الشاشة</button></div>`;
     document.getElementById('go').onclick = () => { location.hash = document.getElementById('c').value; location.reload(); };
-  } catch (e) { g.innerHTML = `<div class="box"><h1>مفيش اتصال</h1><p>${esc(e.message)}</p></div>`; }
+  } catch (e) { g.innerHTML = `<div class="box"><h1>لا يوجد اتصال</h1><p>${esc(e.message)}</p></div>`; }
 }
 gate();
 </script>
