@@ -407,9 +407,20 @@ async function loadToday() {
 // ---------- الشباك ----------
 let Q = null; // آخر حالة للطابور
 
+// آخر طابور اتحمل بيتعرض فوراً، والتحديث بيكمل في الخلفية
+const qKey = () => 'cb-q-' + S.cityId;
+function cachedQueue() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem(qKey()) || 'null');
+    return c && Date.now() - c.t < 15 * 60 * 1000 ? c.q : null;
+  } catch (_) { return null; }
+}
+function keepQueue() { try { sessionStorage.setItem(qKey(), JSON.stringify({ t: Date.now(), q: Q })); } catch (_) {} }
+
 function showTeller() {
-  Q = null;
-  document.getElementById('main').innerHTML = '<div class="empty-note"><span class="spinner"></span> جاري تحميل الطابور</div>';
+  Q = cachedQueue();
+  if (Q) renderTeller();
+  else document.getElementById('main').innerHTML = '<div class="empty-note"><span class="spinner"></span> جاري تحميل الطابور</div>';
   pollQueue();
 }
 
@@ -417,7 +428,7 @@ async function pollQueue() {
   stopPoll();
   try {
     const r = await api('queue', { cityId: S.cityId, v: Q && Q.v });
-    if (!r.same) { Q = r; Q.skew = Date.now() - r.now; renderTeller(); }
+    if (!r.same) { Q = r; Q.skew = Date.now() - r.now; keepQueue(); renderTeller(); }
   } catch (e) { if (!S) return; if (!Q) document.getElementById('main').innerHTML = alertBox(e.message); }
   if (S && S.tab === 'teller') pollTimer = setTimeout(pollQueue, document.hidden ? POLL_MS * 3 : POLL_MS);
 }
@@ -510,7 +521,7 @@ async function run(btn, action, extra, okMsg) {
   try {
     await api(action, Object.assign({ cityId: S.cityId, windowId: S.windowId }, extra));
     const r = await api('queue', { cityId: S.cityId });
-    Q = r; Q.skew = Date.now() - r.now;
+    Q = r; Q.skew = Date.now() - r.now; keepQueue();
     renderTeller('', okMsg);
   } catch (e) { idle(btn); renderTeller(e.message); }
 }
