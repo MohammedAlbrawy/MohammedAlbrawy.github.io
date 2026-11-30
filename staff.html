@@ -282,7 +282,7 @@ function showReception() {
     <div class="cols">
       <section class="panel scan">
         <h2>تأكيد حضور المواطن</h2>
-        <p class="hint">امسح الـ QR أو الباركود اللي على كارت الحجز، أو اكتب كود الحجز. بعدها طابق الرقم القومي مع أصل البطاقة.</p>
+        <p class="hint">امسح الـ QR أو الباركود اللي على كارت الحجز، أو اكتب كود الحجز. طابق الاسم والرقم القومي الظاهرين مع أصل البطاقة، واضغط Enter أو «تأكيد الحضور».</p>
         <form id="lf" class="row" autocomplete="off">
           <div style="flex:3"><label for="code">كود الحجز</label><input class="ltr" id="code" placeholder="OB-A-261101-007" autocomplete="off" spellcheck="false"></div>
           <div style="flex:none;min-width:0"><button class="btn" id="find">بحث</button></div>
@@ -337,7 +337,7 @@ async function lookup(raw) {
 function renderBooking(b, msg) {
   const res = document.getElementById('res');
   const can = b.status === 'booked' && b.isToday;
-  const why = b.status !== 'booked' ? 'الحجز ده حالته: ' + b.statusLabel : !b.isToday ? 'الحجز ده مش بتاريخ النهارده' : '';
+  const why = b.status !== 'booked' ? 'عفواً، حالة هذا الحجز: ' + b.statusLabel : !b.isToday ? 'عفواً، هذا الحجز ليس بتاريخ اليوم' : '';
   res.innerHTML = `
     <div class="bk">
       <div class="head"><span class="qno">${esc(b.queueNo)}</span><span class="tag ${esc(b.status)}">${esc(b.statusLabel)}</span></div>
@@ -352,19 +352,17 @@ function renderBooking(b, msg) {
       ${alertBox(msg || why)}
       ${can ? `
         <form id="cf">
-          <div class="field"><label for="nid">الرقم القومي من أصل البطاقة</label><input class="ltr" id="nid" inputmode="numeric" maxlength="20" autocomplete="off" style="font-size:20px"></div>
           <button class="btn green wide" id="ok">تأكيد الحضور ودخول الانتظار</button>
         </form>` : '<button class="btn ghost wide" id="next">حجز تاني</button>'}
     </div>`;
   if (can) {
-    const nid = document.getElementById('nid'); nid.focus();
+    // الزرار عليه الفوكس: Enter (أو الضغط) يأكد الحضور من غير كتابة الرقم القومي
+    document.getElementById('ok').focus();
     document.getElementById('cf').onsubmit = async (e) => {
       e.preventDefault();
-      const v = normDigits(nid.value);
-      if (!/^\d{14}$/.test(v)) return renderBooking(b, 'الرقم القومي لازم يكون 14 رقم');
       const btn = document.getElementById('ok'); busy(btn, 'جاري التأكيد');
       try {
-        const r = await api('checkIn', { code: b.code, nationalId: v });
+        const r = await api('checkIn', { code: b.code });
         res.innerHTML = `
           <div class="bk done-box">
             <div class="hint" style="margin:0">قول للمواطن رقم دوره</div>
