@@ -140,10 +140,33 @@ function chime() {
     setTimeout(done, 1100);
   });
 }
-// "A-0007" بتتقري "رقم A سبعة"
+// الأرقام بالكلام العربي علشان الصوت ينطقها عربي على أي جهاز (1 → واحد، 12 → اثنا عشر، 25 → خمسة وعشرون)
+const AR_ONES = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة',
+  'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
+const AR_TENS = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'];
+function arWords(n) {
+  n = Number(n);
+  if (!Number.isInteger(n) || n < 0 || n > 9999) return String(n);
+  if (n < 20) return AR_ONES[n];
+  if (n < 100) return (n % 10 ? AR_ONES[n % 10] + ' و' : '') + AR_TENS[Math.floor(n / 10)];
+  const H = ['', 'مائة', 'مائتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  if (n < 1000) return H[Math.floor(n / 100)] + (n % 100 ? ' و' + arWords(n % 100) : '');
+  const th = Math.floor(n / 1000);
+  const T = th === 1 ? 'ألف' : th === 2 ? 'ألفان' : th <= 10 ? arWords(th) + ' آلاف' : arWords(th) + ' ألف';
+  return T + (n % 1000 ? ' و' + arWords(n % 1000) : '');
+}
+const latinDigits = (s) => String(s).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+// "شباك 3" → "شباك رقم ثلاثة". لو الاسم مختلف (زي "شباك الخزينة 2") الأرقام اللي فيه بس بتتحول لكلام
+function spokenWindow(name) {
+  const s = latinDigits(name).trim();
+  const m = s.match(/^شباك\s*(?:رقم\s*)?(\d+)$/);
+  if (m) return 'شباك رقم ' + arWords(m[1]);
+  return s.replace(/\d+/g, (d) => arWords(d));
+}
+// "A-0007" على شباك 3 بتتقري "رقم A سبعة، شباك رقم ثلاثة"
 function speakText(r) {
   const [letter, num] = String(r.q).split('-');
-  return `رقم ${letter} ${Number(num) || num}، ${r.winName}`;
+  return `رقم ${letter} ${Number(num) || num}، ${spokenWindow(r.winName)}`;
 }
 function speak(text) {
   return new Promise((done) => {
@@ -207,7 +230,7 @@ async function poll() {
     }
   } catch (e) {
     failed++;
-    if (failed >= 3) document.getElementById('wait').innerHTML = '<span class="off">مفيش اتصال بالسيرفر</span>';
+    if (failed >= 3) document.getElementById('wait').innerHTML = '<span class="off">لا يوجد اتصال بالسيرفر</span>';
   }
   setTimeout(poll, POLL_MS);
 }
