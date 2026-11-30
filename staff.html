@@ -222,7 +222,7 @@ function showLogin(msg) {
         <img src="icons/logo.png" alt="">
         <h1>لوحة موظفي مراكز الخدمة</h1>
         ${alertBox(msg)}
-        <div class="field"><label for="u">اسم المستخدم</label><input class="ltr" id="u" autocomplete="username" autocapitalize="none" required></div>
+        <div class="field"><label for="u">اسم المستخدم</label><input id="u" dir="auto" maxlength="30" autocomplete="username" autocapitalize="none" required></div>
         <div class="field"><label for="p">كلمة السر</label><input class="ltr" id="p" type="password" autocomplete="current-password" required></div>
         <button class="btn wide" id="go">دخول</button>
       </form>
@@ -552,7 +552,7 @@ async function showManage(msg, okMsg) {
         <p class="hint">كل موظف بحساب باسمه، علشان كل حجز يتسجل مين اللي خدمه.</p>
         <form id="uf">
           <div class="row">
-            <div><label for="un">اسم المستخدم</label><input class="ltr" id="un" autocapitalize="none" placeholder="ahmed.ob" required></div>
+            <div><label for="un">اسم المستخدم</label><input id="un" dir="auto" maxlength="30" autocapitalize="none" placeholder="ahmed.ob أو أحمد محمد" required></div>
             <div><label for="dn">الاسم</label><input id="dn" placeholder="أحمد محمد"></div>
           </div>
           <div class="row" style="margin-top:10px">
@@ -564,7 +564,7 @@ async function showManage(msg, okMsg) {
         <div class="scroll" style="margin-top:16px">
           <table class="tbl"><thead><tr><th>المستخدم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead><tbody>
           ${A.users.map((u) => `<tr>
-            <td><bdi dir="ltr">${esc(u.username)}</bdi><br><small class="hint">${esc(u.displayName)}</small></td>
+            <td><bdi>${esc(u.username)}</bdi><br><small class="hint">${esc(u.displayName)}</small></td>
             <td>${esc(ROLE_OPTS[u.role] || u.role)}</td>
             <td>${u.active ? 'شغال' : '<span class="tag noshow">موقوف</span>'}</td>
             <td style="white-space:nowrap">${u.username === S.user.username ? '' : `
