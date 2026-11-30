@@ -139,19 +139,29 @@ tick(); setInterval(tick, 1000);
 
 // ---------- الصوت ----------
 let ctx = null;
-function chime() {
-  if (!ctx) return Promise.resolve();
-  return new Promise((done) => {
-    const t = ctx.currentTime;
-    [[784, 0], [1047, .28]].forEach(([f, d]) => {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.value = f; o.type = 'sine';
-      g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.35, t + d + .03); g.gain.exponentialRampToValueAtTime(.001, t + d + .9);
-      o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + 1);
-    });
-    setTimeout(done, 1100);
+// جرس "دينج دونج": كل ضربة مكوّنة من نغمات الجرس الحقيقي (غير متناسقة) بتخفت تدريجياً
+function strike(freq, at, vol) {
+  const parts = [[0.5, .35, 2.4], [1, 1, 1.8], [1.19, .45, 1.2], [1.5, .3, 1], [2, .5, .9], [2.74, .2, .6], [3, .18, .5], [4.07, .1, .35]];
+  const out = ctx.createGain(); out.gain.value = vol; out.connect(ctx.destination);
+  parts.forEach(([r, a, dec]) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq * r;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(a, at + .004);
+    g.gain.exponentialRampToValueAtTime(.0005, at + dec);
+    o.connect(g).connect(out); o.start(at); o.stop(at + dec + .05);
   });
 }
+function chime() {
+  if (!ctx) return Promise.resolve();
+  if (ctx.state === 'suspended') ctx.resume();
+  return new Promise((done) => {
+    const t = ctx.currentTime + .05;
+    strike(659, t, .22);       // دينج (Mi)
+    strike(523, t + .6, .22);  // دونج (Do)
+    setTimeout(done, 1700);
+  });
+}
+const pause = (ms) => new Promise((d) => setTimeout(d, ms));
 // الأرقام بالكلام العربي علشان الصوت ينطقها عربي على أي جهاز (1 → واحد، 12 → اثنا عشر، 25 → خمسة وعشرون)
 const AR_ONES = ['صفر', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة',
   'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -175,12 +185,16 @@ function spokenWindow(name) {
   if (m) return 'شباك رقم ' + arWords(m[1]);
   return s.replace(/\d+/g, (d) => arWords(d));
 }
-// "A-0007" على شباك 3 بتتقري "رقم A سبعة، شباك رقم ثلاثة"
-function speakText(r) {
-  const [letter, num] = String(r.q).split('-');
+// النداء على 3 جمل: "عميل رقم" ← 0.3 ث ← "A سبعة" ← "يتوجه إلى شباك رقم ثلاثة" ← 0.3 ث
+function spokenCode(q) {
+  const [letter, num] = String(q).split('-');
   const n = Number(latinDigits(num));
-  return `رقم ${letter} ${Number.isInteger(n) && n > 0 ? arWords(n) : num}، ${spokenWindow(r.winName)}`;
+  return `${letter} ${Number.isInteger(n) && n > 0 ? arWords(n) : (num || '')}`.trim();
 }
+function speakParts(r) {
+  return ['عميل رقم', spokenCode(r.q), 'يتوجه إلى ' + spokenWindow(r.winName)];
+}
+function speakText(r) { const p = speakParts(r); return `${p[0]} ${p[1]}، ${p[2]}`; }
 // الصوت العربي: قايمة الأصوات بتتحمّل متأخر، فبنستناها. الأفضل مصري، وبعده أي عربي، والأصوات الطبيعية (Natural/Online) الأول
 let arVoice = null;
 function pickVoice() {
@@ -227,9 +241,13 @@ async function announce(r) {
   announcing = true;
   while (announceQ.length) {
     const x = announceQ.shift();
+    const [intro, code, go] = speakParts(x);
     await chime();
-    await speak(speakText(x));
-    await new Promise((d) => setTimeout(d, 400));
+    await speak(intro);
+    await pause(300);
+    await speak(code);
+    await speak(go);
+    await pause(300);
   }
   announcing = false;
 }
