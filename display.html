@@ -51,13 +51,44 @@
   @keyframes flash { 0% { transform: scale(1); } 15% { transform: scale(1.03); filter: brightness(1.15); } 100% { transform: scale(1); } }
   @media (prefers-reduced-motion: reduce) { .call.flash { animation: none; } }
 
+  /* مع الإعلانات: الفيديو المربع الكبير يمين، وعلى الشمال الرقم المطلوب فوق والشبابيك تحت.
+     من غير إعلانات: الرقم المطلوب كبير والشبابيك جنبه زي الأول */
+  .body { grid-template-areas: "media call" "media wins"; grid-template-rows: 1fr 1fr; row-gap: 2vh; }
+  .body > .media { grid-area: media; } .body > .call { grid-area: call; } .body > .wins { grid-area: wins; }
+  .body .call { padding: 2vh; border-radius: 2vh; }
+  .body .call .lbl { font-size: 2.8vh; }
+  .body .call .num { font-size: min(14vh, 7vw); margin: 1vh 0; }
+  .body .call .win { font-size: 4.6vh; }
+  .media { position: relative; background: #000; border-radius: 2.4vh; overflow: hidden; min-height: 0; }
+  .media .stage { position: absolute; inset: 0; }
+  .media .stage > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
+  .media .stage iframe { pointer-events: none; }
+  .media.drag { outline: .5vh dashed var(--gold); outline-offset: -1vh; }
+  /* مكان فاضي: زرار اختيار الفيديو */
+  .media .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; color: var(--ink-2); font-size: 2.6vh; text-align: center; padding: 3vh; }
+  .media .empty b { color: var(--ink); font-size: 3.2vh; }
+  /* شريط التحكم: بيظهر مع حركة الماوس ويختفي بعد 3 ثواني */
+  .media .bar { position: absolute; inset-inline: 0; bottom: 0; padding: 1.2vh 1.4vw 1.4vh; background: linear-gradient(transparent, rgba(0,0,0,.85) 40%); display: flex; flex-direction: column; gap: 1vh; opacity: 0; transition: opacity .25s; z-index: 2; }
+  .media.ui .bar, .media .bar:focus-within { opacity: 1; }
+  .media.ui, .media.ui * { cursor: auto; }
+  .media:not(.ui) { cursor: none; }
+  .media .seek { direction: ltr; height: .9vh; background: rgba(255,255,255,.25); border-radius: 1vh; cursor: pointer; }
+  .media .seek i { display: block; height: 100%; width: 0; background: var(--gold); border-radius: 1vh; }
+  .media .row { display: flex; align-items: center; gap: .6vw; direction: rtl; }
+  .media .row .t { flex: 1; min-width: 0; unicode-bidi: plaintext; text-align: right; font-size: 2vh; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .media .row .tm { font-size: 1.8vh; color: var(--ink-2); direction: ltr; font-variant-numeric: tabular-nums; }
+  .media button, .media .pick { font: inherit; font-size: 2.2vh; line-height: 1; color: #fff; background: rgba(255,255,255,.12); border: 0; border-radius: 1vh; padding: .9vh 1vw; cursor: pointer; white-space: nowrap; }
+  .media button:hover, .media .pick:hover { background: rgba(255,255,255,.25); }
+  .media .pick.big { background: var(--gold); color: var(--gold-ink); font-weight: 700; font-size: 2.6vh; padding: 1.4vh 2vw; }
+  .media input[type=range] { width: 7vw; accent-color: var(--gold); }
+  .media .src { font-size: 1.6vh; color: var(--ink-2); }
   .wins { background: var(--panel); border-radius: 2.4vh; padding: 2vh 2vw; display: flex; flex-direction: column; min-height: 0; }
   .wins h2 { margin: 0 0 1.2vh; font-size: 3vh; color: var(--ink-2); font-weight: 500; }
   /* كل الشبابيك لازم تبان: الصفوف بتتقسم على الارتفاع المتاح، والخط بيصغر معاها (--rh = ارتفاع الصف) */
   .wins ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .7vh .8vw; overflow: hidden; flex: 1; min-height: 0; }
   .wins li { display: flex; align-items: center; justify-content: space-between; gap: .8vw; padding: 0 1vw; border-radius: 1.2vh; background: var(--bg); min-height: 0; overflow: hidden; }
-  .wins li .n { flex: 1; min-width: 0; font-size: min(3.2vh, calc(var(--rh, 6vh) * .38), calc(var(--cw, 30vw) * .085)); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .wins li .qno { flex: none; white-space: nowrap; font-size: min(4.6vh, calc(var(--rh, 6vh) * .52), calc(var(--cw, 30vw) * .1)); color: var(--green); }
+  .wins li .n { flex: 1; min-width: 0; font-size: min(3.2vh, calc(var(--rh, 6vh) * .5), calc(var(--cw, 30vw) * .085)); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wins li .qno { flex: none; white-space: nowrap; font-size: min(4.6vh, calc(var(--rh, 6vh) * .62), calc(var(--cw, 30vw) * .1)); color: var(--green); }
   .wins li.hot { outline: .4vh solid var(--gold); }
   .wins li .qno.none { color: var(--line); }
 
@@ -84,6 +115,7 @@
 
   @media (max-aspect-ratio: 1/1) {
     .body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .body { grid-template-areas: "media" "call" "wins"; grid-template-rows: 1.2fr auto 1fr; }
     .call .num { font-size: 16vh; }
   }
 </style>
@@ -95,7 +127,24 @@
     <div class="t"><b id="city">مركز خدمات المواطنين</b>هيئة المجتمعات العمرانية الجديدة</div>
     <div class="clock" id="clock"></div>
   </header>
-  <div class="body">
+  <div class="body" id="body">
+    <section class="media" id="media" aria-label="مشغل الإعلانات والتعليمات">
+      <div class="stage" id="stage"></div>
+      <div class="bar" id="bar">
+        <div class="seek" id="seek" title="تقديم وتأخير"><i id="prog"></i></div>
+        <div class="row">
+          <label class="pick" title="اختيار فيديوهات أو صور من الجهاز">📁 اختيار من الجهاز<input type="file" id="files" accept="video/*,image/*" multiple hidden></label>
+          <button id="bPrev" title="السابق">⏮</button>
+          <button id="bPlay" title="تشغيل / إيقاف مؤقت">⏸</button>
+          <button id="bNext" title="التالي">⏭</button>
+          <button id="bMute" title="الصوت">🔇</button>
+          <input type="range" id="vol" min="0" max="1" step="0.05" value="0.6" title="مستوى الصوت">
+          <span class="t" id="mName"></span>
+          <span class="tm" id="mTime"></span>
+          <button id="bClear" title="مسح الفيديوهات المختارة من هذا الجهاز">🗑</button>
+        </div>
+      </div>
+    </section>
     <section class="call idle" id="call" aria-live="assertive">
       <div class="lbl">في انتظار أول نداء</div>
     </section>
@@ -239,6 +288,7 @@ async function announce(r) {
   announceQ.push(r);
   if (announcing || !sound) return;
   announcing = true;
+  duck(true);
   while (announceQ.length) {
     const x = announceQ.shift();
     const [intro, code, go] = speakParts(x);
@@ -249,6 +299,7 @@ async function announce(r) {
     await speak(go);
     await pause(300);
   }
+  duck(false);
   announcing = false;
 }
 
@@ -268,6 +319,7 @@ function render(prevN) {
   }
   document.getElementById('wins').innerHTML = state.windows.map((w) => `
     <li class="${last && last.win === w.id && w.current ? 'hot' : ''}"><span class="n">${esc(w.name)}</span><span class="qno ${w.current ? '' : 'none'}">${w.current ? esc(w.current) : '—'}</span></li>`).join('');
+  setMedia(state.video);
   fitWins();
   if (!tickerOn) { tickerOn = true; runTicker(); }
 }
@@ -276,7 +328,9 @@ function render(prevN) {
 function fitWins() {
   const ul = document.getElementById('wins');
   const n = Math.max(1, state ? state.windows.length : 1);
-  const cols = n > 10 ? 2 : 1, rows = Math.ceil(n / cols);
+  // مع الفيديو الارتفاع النص، فبنقسم على عمودين بدري (أكتر من 5) وتلاتة لو أكتر من 16
+  const half = true;
+  const cols = half ? (n > 16 ? 3 : n > 5 ? 2 : 1) : (n > 10 ? 2 : 1), rows = Math.ceil(n / cols);
   ul.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
   ul.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
   const gap = parseFloat(getComputedStyle(ul).rowGap) || 0;
@@ -285,6 +339,197 @@ function fitWins() {
   ul.style.setProperty('--cw', (ul.clientWidth - cgap * (cols - 1)) / cols + 'px');
 }
 window.addEventListener('resize', () => state && fitWins());
+
+// ---------- مشغل الإعلانات ----------
+// المصدر: فيديوهات/صور بتتختار من الكمبيوتر نفسه (بتتحفظ جوه المتصفح فتفضل بعد إعادة التشغيل)،
+// ولو مفيش: الرابط اللي في الشيت (يوتيوب / mp4 / صور). الصوت بيوطى لوحده وقت النداء.
+const IMG_SECONDS = 12;
+const PL = { items: [], idx: 0, src: '', local: false, timer: null, urls: [] };
+const mp = { muted: true, vol: 0.6, paused: false };
+try { Object.assign(mp, JSON.parse(localStorage.getItem('cb-player') || '{}')); } catch (_) {}
+const keepMp = () => { try { localStorage.setItem('cb-player', JSON.stringify(mp)); } catch (_) {} };
+const $ = (id) => document.getElementById(id);
+
+// --- التخزين المحلي (IndexedDB) ---
+function idb() {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('cb-media', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('files', { keyPath: 'id' });
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+async function idbAll() {
+  try {
+    const db = await idb();
+    return await new Promise((ok) => { const q = db.transaction('files').objectStore('files').getAll(); q.onsuccess = () => ok(q.result.sort((a, b) => a.order - b.order)); q.onerror = () => ok([]); });
+  } catch (_) { return []; }
+}
+async function idbReplace(files) {
+  const db = await idb();
+  await new Promise((ok, no) => {
+    const tx = db.transaction('files', 'readwrite'); const st = tx.objectStore('files');
+    st.clear(); files.forEach((f, i) => st.put({ id: i + '-' + f.name, name: f.name, type: f.type, blob: f, order: i }));
+    tx.oncomplete = ok; tx.onerror = () => no(tx.error);
+  });
+}
+
+// --- الروابط من الشيت ---
+function ytInfo(u) {
+  try {
+    const x = new URL(u);
+    if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$|youtube-nocookie\.com$/.test(x.hostname)) return null;
+    const list = x.searchParams.get('list');
+    let id = x.hostname.endsWith('youtu.be') ? x.pathname.slice(1) : x.searchParams.get('v');
+    const m = x.pathname.match(/\/(?:shorts|embed|live)\/([\w-]{6,})/); if (m) id = m[1];
+    return id || list ? { id: id && id.split('/')[0], list } : null;
+  } catch (_) { return null; }
+}
+const kindOf = (name, type) => (/^image\//.test(type || '') || /\.(jpe?g|png|webp|gif)$/i.test(String(name).split(/[?#]/)[0]) ? 'img' : 'video');
+
+// --- قائمة التشغيل ---
+function freeUrls() { PL.urls.forEach((u) => URL.revokeObjectURL(u)); PL.urls = []; }
+async function loadLocal() {
+  const rows = await idbAll();
+  if (!rows.length) return false;
+  freeUrls();
+  PL.items = rows.map((r) => { const url = URL.createObjectURL(r.blob); PL.urls.push(url); return { url, name: r.name, kind: kindOf(r.name, r.type) }; });
+  PL.local = true; PL.idx = 0; PL.src = '';
+  playItem();
+  return true;
+}
+// من الشيت: بيتطبق بس لو مفيش ملفات مختارة على الجهاز ده
+function setMedia(src) {
+  src = String(src || '').trim();
+  if (PL.local || src === PL.src) return;
+  PL.src = src;
+  const list = src.split(/[\s,،]+/).filter(Boolean);
+  PL.items = list.map((u) => ({ url: u, name: u.split('/').pop().split('?')[0], kind: ytInfo(u) ? 'yt' : kindOf(u) }));
+  PL.idx = 0;
+  playItem();
+}
+async function pickFiles(fileList) {
+  const files = [...fileList].filter((f) => /^(video|image)\//.test(f.type) || /\.(mp4|webm|mkv|mov|m4v|jpe?g|png|webp|gif)$/i.test(f.name));
+  if (!files.length) return;
+  files.sort((a, b) => a.name.localeCompare(b.name, 'ar', { numeric: true }));
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); await idbReplace(files); }
+  catch (e) { console.warn('save failed', e); }
+  freeUrls();
+  PL.items = files.map((f) => { const url = URL.createObjectURL(f); PL.urls.push(url); return { url, name: f.name, kind: kindOf(f.name, f.type) }; });
+  PL.local = true; PL.idx = 0; mp.paused = false;
+  playItem(); showUi();
+}
+async function clearLocal() {
+  try { await idbReplace([]); } catch (_) {}
+  freeUrls(); PL.local = false; PL.items = []; const src = state && state.video; PL.src = null; setMedia(src || '');
+  if (!src) playItem();
+}
+
+function curVideo() { return $('stage').querySelector('video'); }
+function playItem() {
+  clearTimeout(PL.timer);
+  const stage = $('stage');
+  stage.innerHTML = '';
+  if (!PL.items.length) {
+    stage.innerHTML = `<div class="empty"><b>مساحة الإعلانات والتعليمات</b><span>اختر فيديوهات أو صور من هذا الكمبيوتر، أو اسحبها وأفلتها هنا</span><label class="pick big">📁 اختيار من الجهاز<input type="file" accept="video/*,image/*" multiple hidden></label></div>`;
+    stage.querySelector('input').onchange = (e) => pickFiles(e.target.files);
+    updBar(); return;
+  }
+  PL.idx = (PL.idx + PL.items.length) % PL.items.length;
+  const it = PL.items[PL.idx];
+  const next = () => { PL.idx++; playItem(); };
+  if (it.kind === 'yt') {
+    // يوتيوب: كل الروابط في مشغل واحد بيلف عليهم (من غير صوت)
+    const yts = PL.items.filter((x) => x.kind === 'yt').map((x) => ytInfo(x.url));
+    const list = yts.find((y) => y.list && !y.id); const ids = yts.map((y) => y.id).filter(Boolean);
+    const q = 'autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&iv_load_policy=3&disablekb=1';
+    const url = list ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(list.list)}&${q}` : `https://www.youtube-nocookie.com/embed/${ids[0]}?${q}&playlist=${ids.join(',')}`;
+    stage.innerHTML = `<iframe src="${esc(url)}" allow="autoplay; encrypted-media" title="إعلانات"></iframe>`;
+  } else if (it.kind === 'img') {
+    const img = new Image(); img.src = it.url; img.alt = '';
+    img.onerror = () => { PL.timer = setTimeout(next, 3000); };
+    stage.replaceChildren(img);
+    if (PL.items.length > 1 && !mp.paused) PL.timer = setTimeout(next, IMG_SECONDS * 1000);
+  } else {
+    const v = document.createElement('video');
+    v.playsInline = true; v.preload = 'auto'; v.src = it.url;
+    v.loop = PL.items.length === 1;
+    applyVolume(v);
+    v.onended = next;
+    v.onerror = () => { PL.timer = setTimeout(next, PL.items.length > 1 ? 1500 : 30000); };
+    v.ontimeupdate = updTime;
+    stage.replaceChildren(v);
+    if (!mp.paused) v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+  }
+  updBar();
+}
+
+// --- الصوت: بيوطى أثناء النداء ويرجع بعده ---
+let ducked = false;
+function applyVolume(v) {
+  v = v || curVideo(); if (!v) return;
+  v.muted = mp.muted; v.volume = ducked ? Math.min(mp.vol, 0.08) : mp.vol;
+}
+function duck(on) { ducked = on; applyVolume(); }
+
+// --- شريط التحكم ---
+const fmt = (t) => (isFinite(t) ? Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0') : '');
+function updTime() {
+  const v = curVideo();
+  $('prog').style.width = v && v.duration ? (v.currentTime / v.duration * 100) + '%' : '0';
+  $('mTime').textContent = v && v.duration ? fmt(v.currentTime) + ' / ' + fmt(v.duration) : '';
+}
+function updBar() {
+  const it = PL.items[PL.idx];
+  $('mName').textContent = it ? `${PL.idx + 1}/${PL.items.length} · ${it.kind === 'yt' ? 'يوتيوب' : it.name}${PL.local ? '' : ' (من الشيت)'}` : '';
+  $('bPlay').textContent = mp.paused ? '▶' : '⏸';
+  $('bMute').textContent = mp.muted ? '🔇' : '🔊';
+  $('vol').value = mp.vol;
+  $('bClear').hidden = !PL.local;
+  updTime();
+}
+let uiTimer = null;
+function showUi() { const m = $('media'); m.classList.add('ui'); clearTimeout(uiTimer); uiTimer = setTimeout(() => m.classList.remove('ui'), 3000); }
+function initPlayer() {
+  const m = $('media');
+  m.addEventListener('mousemove', showUi); m.addEventListener('click', showUi);
+  $('files').onchange = (e) => pickFiles(e.target.files);
+  $('bNext').onclick = () => { PL.idx++; playItem(); };
+  $('bPrev').onclick = () => { PL.idx--; playItem(); };
+  $('bPlay').onclick = () => {
+    mp.paused = !mp.paused; keepMp();
+    const v = curVideo();
+    if (v) mp.paused ? v.pause() : v.play().catch(() => {});
+    else if (!mp.paused) playItem(); else clearTimeout(PL.timer);
+    updBar();
+  };
+  $('bMute').onclick = () => { mp.muted = !mp.muted; keepMp(); applyVolume(); updBar(); };
+  $('vol').oninput = (e) => { mp.vol = Number(e.target.value); mp.muted = mp.vol === 0; keepMp(); applyVolume(); updBar(); };
+  $('bClear').onclick = () => { if (confirmClear()) clearLocal(); };
+  $('seek').onclick = (e) => { const v = curVideo(); if (!v || !v.duration) return; const r = e.currentTarget.getBoundingClientRect(); v.currentTime = (e.clientX - r.left) / r.width * v.duration; };
+  ['dragenter', 'dragover'].forEach((t) => m.addEventListener(t, (e) => { e.preventDefault(); m.classList.add('drag'); }));
+  ['dragleave', 'drop'].forEach((t) => m.addEventListener(t, (e) => { e.preventDefault(); m.classList.remove('drag'); }));
+  m.addEventListener('drop', (e) => pickFiles(e.dataTransfer.files));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.key === ' ') { e.preventDefault(); $('bPlay').click(); }
+    else if (e.key === 'ArrowLeft') $('bNext').click();
+    else if (e.key === 'ArrowRight') $('bPrev').click();
+    else if (e.key.toLowerCase() === 'm') $('bMute').click();
+    else return;
+    showUi();
+  });
+  updBar();
+  loadLocal().then((has) => { if (!has && !PL.items.length) playItem(); });
+}
+// تأكيد المسح من غير نافذة المتصفح: ضغطتين على نفس الزرار خلال 3 ثواني
+let clearArm = 0;
+function confirmClear() {
+  if (Date.now() - clearArm < 3000) { clearArm = 0; $('bClear').textContent = '🗑'; return true; }
+  clearArm = Date.now(); $('bClear').textContent = 'اضغط تاني للمسح';
+  setTimeout(() => { if (clearArm) { clearArm = 0; $('bClear').textContent = '🗑'; } }, 3000);
+  return false;
+}
+initPlayer();
 
 // ---------- الشريط المتحرك ----------
 // بيتبادل: "في الانتظار" (كل شباك وعدد المنتظرين له) ← بعد ما يخلص عرضه ← "يتم خدمة الأرقام" (كل شباك والرقم اللي عنده)
@@ -344,6 +589,8 @@ function start() {
   loadVoices().then(showVoice);
   document.documentElement.requestFullscreen?.().catch(() => {});
   document.getElementById('gate').hidden = true;
+  // بعد الضغطة المتصفح بيسمح بالصوت، فنشغل الفيديو بالإعدادات المحفوظة
+  const v = curVideo(); if (v && !mp.paused) { applyVolume(v); v.play().catch(() => {}); }
   poll();
 }
 
