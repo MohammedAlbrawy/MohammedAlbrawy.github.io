@@ -161,6 +161,11 @@
   .others { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .others div { background: var(--paper); border-radius: 10px; padding: 8px 10px; font-size: 14px; }
   .others b { display: block; font-size: 18px; }
+  .wcount { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+  .wcount b { display: inline-block; background: var(--gold-soft); color: var(--ink); border-radius: 99px; min-width: 26px; padding: 0 7px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .others .wcount { margin-top: 4px; }
+  .others .who-w { display: block; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .others { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 
   /* ===== الإدارة ===== */
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -423,6 +428,8 @@ async function pollQueue() {
   if (S && S.tab === 'teller') pollTimer = setTimeout(pollQueue, document.hidden ? POLL_MS * 3 : POLL_MS);
 }
 
+// اسم الموظف اللي شغال على الشباك (آخر واحد نادى أو خلّص عليه النهارده)
+const staffOf = (w) => ((Q.staff || {})[w.id] || {}).name || '';
 function myWindow() { return Q && Q.windows.find((w) => w.id === S.windowId && w.active); }
 function visible(win) {
   return Q.tickets.filter((t) => t.st === 'waiting' && (t.win ? t.win === win.id : (!win.serviceIds.length || win.serviceIds.includes(t.svc))));
@@ -439,7 +446,7 @@ function renderTeller(msg, okMsg) {
       <section class="panel" style="max-width:520px;margin:0 auto">
         <h2>اختار الشباك اللي هتشتغل عليه</h2>
         <p class="hint">${esc(cityName())}</p>
-        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${Q.serving[w.id] ? 'يوجد موظف يعمل عليه حالياً' : 'متاح'}</small></div><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
+        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${staffOf(w) ? 'الموظف: ' + esc(staffOf(w)) + (Q.serving[w.id] ? ' · يخدم حالياً' : '') : 'متاح'}</small></div><span class="wcount" title="في الانتظار">في الانتظار <b>${arNum(visible(w).length)}</b></span><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
       </section>`;
     main.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { S.windowId = b.dataset.w; keepPrefs(); renderTeller(); });
     return;
@@ -454,7 +461,7 @@ function renderTeller(msg, okMsg) {
       <section>
         <div class="panel now ${cur ? '' : 'empty'}">
           <div class="row" style="align-items:center;margin-bottom:6px">
-            <div style="text-align:right"><b>${esc(win.name)}</b></div>
+            <div style="text-align:right"><b>${esc(win.name)}</b> <span class="wcount">في الانتظار <b>${arNum(list.length)}</b></span></div>
             <div style="flex:none;min-width:0"><button class="btn ghost small" id="chg">تغيير الشباك</button></div>
           </div>
           ${alertBox(msg)}${alertBox(okMsg, true)}
@@ -476,7 +483,7 @@ function renderTeller(msg, okMsg) {
         </div>
         <div class="panel" style="margin-top:18px">
           <h3>باقي الشبابيك</h3>
-          <div class="others">${others.map((w) => { const t = Q.tickets.find((x) => x.code === Q.serving[w.id]); return `<div>${esc(w.name)}<b class="qno">${t ? esc(t.q) : '—'}</b></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
+          <div class="others">${others.map((w) => { const t = Q.tickets.find((x) => x.code === Q.serving[w.id]); return `<div>${esc(w.name)}<b class="qno">${t ? esc(t.q) : '—'}</b><span class="who-w">${staffOf(w) ? '👤 ' + esc(staffOf(w)) : 'لا يوجد موظف'}</span><span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
         </div>
       </section>
       <section class="panel">
