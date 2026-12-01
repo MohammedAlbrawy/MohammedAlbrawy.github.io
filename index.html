@@ -329,6 +329,8 @@ function setSession(s) { session = s; s ? store.set(SESSION_KEY, s) : store.del(
 // ---------- أدوات ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const arNum = (n) => Number(n).toLocaleString('ar-EG');
+// "09:15" → "٩:١٥ ص"
+const slotAr = (t) => { const [h, m] = String(t).split(':').map(Number); return (h % 12 || 12).toLocaleString('ar-EG') + ':' + String(m).padStart(2, '0').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) + (h < 12 ? ' ص' : ' م'); };
 const fmtDay = (d) => new Intl.DateTimeFormat('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(d + 'T00:00:00Z'));
 const city = () => state.config.cities.find((c) => c.id === state.cityId);
 const service = () => state.config.services.find((s) => s.id === state.serviceId);
@@ -659,7 +661,7 @@ function renderDays(msg) {
   const days = state.days, open = days.filter((d) => d.remaining !== 0);
   const day = days.find((d) => d.date === state.date);
   const items = days.map((d) => ({ id: d.date, label: fmtDay(d.date), disabled: d.remaining === 0, full: d.remaining === 0,
-    meta: d.remaining === 0 ? 'مكتمل' : d.remaining == null ? 'متاح' : `متاح ${arNum(d.remaining)} حجز` }));
+    meta: d.remaining === 0 ? 'مكتمل' : d.remaining == null ? 'متاح' : `متاح ${arNum(d.remaining)} موعد` }));
   app.innerHTML = daysHead(msg) + `
     ${open.length ? choiceList(items, state.date) : '<div class="empty">عفواً، اكتملت جميع الأيام المتاحة. يرجى المحاولة غداً، حيث يُفتح يوم جديد للحجز يومياً.</div>'}
     ${day ? `
@@ -669,7 +671,7 @@ function renderDays(msg) {
         <div><span>المدينة</span><b>${esc(city().name)}</b></div>
         <div><span>اليوم</span><b>${esc(fmtDay(state.date))}</b></div>
       </div>
-      <p class="info">رقم الدور هيتحدد أوتوماتيك حسب ترتيب الحجز.</p>
+      <p class="info">الموعد ورقم الدور يتحددان تلقائياً بأول موعد متاح (كل 15 دقيقة بدءاً من 9 صباحاً). يُلغى الحجز في حالة التأخر أكثر من 5 دقائق عن الموعد.</p>
       <button class="btn" id="confirm" style="background:var(--accent)">تأكيد الحجز</button>` : ''}`;
   document.getElementById('back').onclick = () => showPlace();
   app.querySelectorAll('.choice').forEach((b) => b.onclick = () => {
@@ -694,7 +696,7 @@ function renderDays(msg) {
 const RULES = [
   'ضرورة تواجد الشخص المنوط بالخدمة وإحضار أصل البطاقة الشخصية معه.',
   'ضرورة التواجد قبل الموعد بـ 10 دقائق بالمركز التكنولوجي.',
-  'يعتبر الحجز لاغي في حالة عدم التواجد بالموعد المقرر بالحجز.',
+  'يُلغى الحجز تلقائياً في حالة التأخر أكثر من 5 دقائق عن الموعد المقرر.',
 ];
 
 function cardHtml(b, small) {
@@ -713,6 +715,7 @@ function cardHtml(b, small) {
         </div>
         <div class="when">
           <div><small>اليوم</small><b>${esc(fmtDay(b.date))}</b></div>
+          ${b.slot ? `<div style="flex:.6"><small>الموعد</small><b>${esc(slotAr(b.slot))}</b></div>` : ''}
           ${b.queueNo ? `<div style="flex:.7"><small>رقم الدور</small><b dir="ltr">${esc(b.queueNo)}</b></div>` : ''}
         </div>
       </div>

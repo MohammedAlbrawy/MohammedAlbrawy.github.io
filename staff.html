@@ -99,6 +99,20 @@
   .login h1 { text-align: center; font-size: 20px; margin: 0 0 18px; }
 
   /* ===== الاستقبال ===== */
+  .rc-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .rc-top h2 { flex: 1; min-width: 220px; }
+  .rc-top input { max-width: 320px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters button { border: 1.5px solid var(--line); background: var(--surface); border-radius: 99px; padding: 4px 12px; font-size: 14px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+  .filters b { font-variant-numeric: tabular-nums; }
+  .rc td.slot { font-weight: 700; direction: ltr; text-align: right; unicode-bidi: isolate; white-space: nowrap; }
+  .rc td.nid { direction: ltr; text-align: right; unicode-bidi: isolate; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rc td.name { font-weight: 500; }
+  .rc tr.dim td { color: var(--ink-2); }
+  .rc .warn { display: block; color: var(--gold); font-size: 12.5px; font-weight: 500; }
+  .rc .btn.green { padding: 8px 18px; }
+  .tag.late { background: var(--danger-soft); color: var(--danger); }
   .scan input { font-size: 22px; letter-spacing: .04em; padding: 14px; }
   .bk { border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; margin-top: 14px; }
   .bk dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 12px; }
@@ -121,6 +135,7 @@
   .tbl th { text-align: right; color: var(--ink-2); font-weight: 500; padding: 6px 8px; border-bottom: 1.5px solid var(--line); }
   .tbl td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .scroll { overflow-x: auto; max-height: 520px; overflow-y: auto; }
+  .rc .scroll { max-height: calc(100vh - 330px); min-height: 240px; }
   video.cam { width: 100%; border-radius: 12px; background: #000; margin-top: 10px; max-height: 300px; object-fit: cover; }
 
   /* ===== الشباك ===== */
@@ -132,6 +147,8 @@
   .now.empty .qno { color: var(--line); }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
   .acts .btn { padding: 15px; font-size: 17px; }
+  .calls { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 15px; color: var(--ink-2); }
+  .calls b { background: var(--gold-soft); color: var(--ink); border: 1.5px solid var(--gold); border-radius: 99px; min-width: 32px; padding: 0 8px; font-size: 17px; font-variant-numeric: tabular-nums; }
   .xfer { display: flex; gap: 8px; margin-top: 10px; }
   .xfer select { flex: 1; }
   .wl li { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
@@ -197,14 +214,6 @@ async function api(action, payload = {}) {
   }
   return j.data;
 }
-
-// السكانر لو الكيبورد عربي بيكتب حروف عربي مكان الإنجليزي
-const AR_KEYS = { 'ض': 'Q', 'ص': 'W', 'ث': 'E', 'ق': 'R', 'ف': 'T', 'غ': 'Y', 'ع': 'U', 'ه': 'I', 'خ': 'O', 'ح': 'P', 'ش': 'A', 'س': 'S', 'ي': 'D', 'ب': 'F', 'ل': 'G', 'ا': 'H', 'ت': 'J', 'ن': 'K', 'م': 'L', 'ئ': 'Z', 'ء': 'X', 'ؤ': 'C', 'ر': 'V', 'ى': 'N', 'ة': 'M' };
-function normCode(v) {
-  return String(v || '').trim().replace(/لا/g, 'B').replace(/[\u0600-\u06FF]/g, (c) => AR_KEYS[c] || c)
-    .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s/g, '').toUpperCase();
-}
-const normDigits = (v) => String(v || '').replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[\s-]/g, '');
 
 const ROLE_TABS = {
   admin: ['reception', 'teller', 'manage'],
@@ -278,130 +287,111 @@ let pollTimer = null;
 function stopPoll() { clearTimeout(pollTimer); pollTimer = null; }
 
 // ---------- الاستقبال ----------
-let camStream = null;
-function stopCam() { if (camStream) camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+// كل حجوزات النهارده قدام موظف الاستقبال بالترتيب حسب الميعاد. بيطابق الاسم والرقم القومي مع البطاقة بعينه
+// ويدوس «حضر»، فالحجز يدخل انتظار الشبابيك اللي بتقدم الخدمة دي. المتأخر أكتر من 5 دقايق بيتلغي لوحده.
+const RC_POLL_MS = 20000;
+let RC = { list: [], now: '', at: 0, grace: 5, filter: 'booked', q: '', msg: '', ok: '' };
+const FILTERS = [['booked', 'لم يحضر بعد'], ['in', 'في المركز'], ['done', 'انتهت'], ['late', 'ملغي للتأخير'], ['all', 'الكل']];
+const inFilter = (b, f) => f === 'all' || (f === 'booked' && b.status === 'booked') || (f === 'in' && (b.status === 'waiting' || b.status === 'serving'))
+  || (f === 'done' && (b.status === 'attended' || b.status === 'noshow')) || (f === 'late' && b.status === 'late');
+const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const toMin = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+function slotAr(t) {
+  if (!t) return '—';
+  const [h, m] = t.split(':').map(Number);
+  return arNum((h % 12 || 12) + ':' + String(m).padStart(2, '0')) + (h < 12 ? ' ص' : ' م');
+}
+// الوقت دلوقتي بتوقيت السيرفر (القاهرة) بالدقايق
+function nowMin() {
+  if (!RC.now) return 0;
+  const [h, m, sec] = RC.now.slice(11).split(':').map(Number);
+  return h * 60 + m + (sec + (Date.now() - RC.at) / 1000) / 60;
+}
+const plain = (v) => String(v || '').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
+  .replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toLowerCase();
 
 function showReception() {
   const main = document.getElementById('main');
   main.innerHTML = `
-    <div class="cols">
-      <section class="panel scan">
-        <h2>تأكيد حضور المواطن</h2>
-        <p class="hint">امسح الـ QR أو الباركود اللي على كارت الحجز، أو اكتب كود الحجز. طابق الاسم والرقم القومي الظاهرين مع أصل البطاقة، واضغط Enter أو «تأكيد الحضور».</p>
-        <form id="lf" class="row" autocomplete="off">
-          <div style="flex:3"><label for="code">كود الحجز</label><input class="ltr" id="code" placeholder="OB-A-261101-007" autocomplete="off" spellcheck="false"></div>
-          <div style="flex:none;min-width:0"><button class="btn" id="find">بحث</button></div>
-        </form>
-        ${'BarcodeDetector' in window ? '<button class="btn ghost small" id="camBtn" style="margin-top:10px">مسح بكاميرا الجهاز</button><video class="cam" id="cam" playsinline muted hidden></video>' : ''}
-        <div id="res"></div>
-      </section>
-      <section class="panel">
-        <div class="row" style="align-items:center;margin-bottom:10px"><h3 style="margin:0">حجوزات النهارده في ${esc(cityName())}</h3><div style="flex:none;min-width:0"><button class="btn ghost small" id="ref">تحديث</button></div></div>
-        <div id="today"><div class="empty-note"><span class="spinner"></span></div></div>
-      </section>
-    </div>`;
-  const code = document.getElementById('code');
-  code.focus();
-  document.getElementById('lf').onsubmit = (e) => { e.preventDefault(); lookup(code.value); };
-  document.getElementById('ref').onclick = loadToday;
-  const camBtn = document.getElementById('camBtn');
-  if (camBtn) camBtn.onclick = () => (camStream ? (stopCam(), document.getElementById('cam').hidden = true) : startCam());
+    <section class="panel rc">
+      <div class="rc-top">
+        <h2>حجوزات اليوم · ${esc(cityName())}</h2>
+        <input id="rq" type="search" placeholder="بحث بالاسم أو الرقم القومي أو رقم الدور" aria-label="بحث" value="${esc(RC.q)}">
+        <button class="btn ghost small" id="ref">تحديث</button>
+      </div>
+      <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
+      <div id="rmsg"></div>
+      <div class="filters" id="rf"></div>
+      <div id="today"><div class="empty-note"><span class="spinner"></span></div></div>
+    </section>`;
+  const q = document.getElementById('rq');
+  q.oninput = () => { RC.q = q.value; renderToday(); };
+  q.focus();
+  document.getElementById('ref').onclick = () => loadToday(true);
+  if (RC.list.length) renderToday();
   loadToday();
 }
 
-async function startCam() {
-  const video = document.getElementById('cam');
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-  } catch (_) { document.getElementById('res').innerHTML = alertBox('مقدرناش نفتح الكاميرا. اسمح للمتصفح باستخدامها أو استخدم السكانر.'); return; }
-  video.srcObject = camStream; video.hidden = false; await video.play();
-  const det = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
-  const tick = async () => {
-    if (!camStream) return;
-    try {
-      const found = await det.detect(video);
-      if (found.length) { stopCam(); video.hidden = true; document.getElementById('code').value = found[0].rawValue; return lookup(found[0].rawValue); }
-    } catch (_) {}
-    requestAnimationFrame(tick);
-  };
-  tick();
-}
-
-async function lookup(raw) {
-  const res = document.getElementById('res');
-  const c = normCode(raw);
-  if (!c) return;
-  document.getElementById('code').value = c;
-  res.innerHTML = '<div class="empty-note"><span class="spinner"></span></div>';
-  try {
-    const b = await api('lookupBooking', { code: c });
-    renderBooking(b);
-  } catch (e) { res.innerHTML = alertBox(e.message); document.getElementById('code').select(); }
-}
-
-function renderBooking(b, msg) {
-  const res = document.getElementById('res');
-  const can = b.status === 'booked' && b.isToday;
-  const why = b.status !== 'booked' ? 'عفواً، حالة هذا الحجز: ' + b.statusLabel : !b.isToday ? 'عفواً، هذا الحجز ليس بتاريخ اليوم' : '';
-  res.innerHTML = `
-    <div class="bk">
-      <div class="head"><span class="qno">${esc(b.queueNo)}</span><span class="tag ${esc(b.status)}">${esc(b.statusLabel)}</span></div>
-      <dl>
-        <dt>الخدمة</dt><dd>${esc(b.serviceName)}</dd>
-        <dt>المدينة</dt><dd>${esc(b.cityName)}</dd>
-        <dt>تاريخ الحجز</dt><dd>${esc(b.date)}</dd>
-        <dt>الرقم القومي</dt><dd><bdi dir="ltr">${esc(b.nidMasked)}</bdi></dd>
-        ${b.customerName ? `<dt>الاسم</dt><dd>${esc(b.customerName)}</dd>` : ''}
-        <dt>كود الحجز</dt><dd><bdi dir="ltr">${esc(b.code)}</bdi></dd>
-      </dl>
-      ${alertBox(msg || why)}
-      ${can ? `
-        <form id="cf">
-          <button class="btn green wide" id="ok">تأكيد الحضور ودخول الانتظار</button>
-        </form>` : '<button class="btn ghost wide" id="next">حجز تاني</button>'}
-    </div>`;
-  if (can) {
-    // الزرار عليه الفوكس: Enter (أو الضغط) يأكد الحضور من غير كتابة الرقم القومي
-    document.getElementById('ok').focus();
-    document.getElementById('cf').onsubmit = async (e) => {
-      e.preventDefault();
-      const btn = document.getElementById('ok'); busy(btn, 'جاري التأكيد');
-      try {
-        const r = await api('checkIn', { code: b.code });
-        res.innerHTML = `
-          <div class="bk done-box">
-            <div class="hint" style="margin:0">قول للمواطن رقم دوره</div>
-            <span class="qno">${esc(r.queueNo)}</span>
-            <div>${esc(r.serviceName)}</div>
-            <div class="hint" style="margin:6px 0 14px">${r.ahead ? 'قدامه ' + arNum(r.ahead) + ' في الانتظار' : 'هو الأول في الانتظار'}</div>
-            <button class="btn wide" id="next">المواطن اللي بعده</button>
-          </div>`;
-        document.getElementById('next').onclick = resetScan;
-        document.getElementById('next').focus();
-        loadToday();
-      } catch (err) { renderBooking(b, err.message); }
-    };
-  } else document.getElementById('next').onclick = resetScan;
-}
-function resetScan() { document.getElementById('res').innerHTML = ''; const c = document.getElementById('code'); c.value = ''; c.focus(); }
-
-async function loadToday() {
+async function loadToday(manual) {
+  stopPoll();
   const box = document.getElementById('today');
   if (!box) return;
   try {
-    const { bookings } = await api('bookings', { cityId: S.cityId });
-    const n = (st) => bookings.filter((b) => b.status === st).length;
-    box.innerHTML = `
-      <div class="stats">
-        <div><b>${arNum(bookings.length - n('cancelled'))}</b><span>إجمالي</span></div>
-        <div><b>${arNum(n('booked'))}</b><span>لسه محضروش</span></div>
-        <div><b>${arNum(n('waiting') + n('serving'))}</b><span>في المركز</span></div>
-        <div><b>${arNum(n('attended'))}</b><span>خلصوا</span></div>
-      </div>
-      ${bookings.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الدور</th><th>الخدمة</th><th>الحالة</th><th>الشباك</th></tr></thead><tbody>
-        ${bookings.map((b) => `<tr><td class="qno">${esc(b.queueNo)}</td><td>${esc(b.serviceName)}</td><td><span class="tag ${esc(b.status)}">${esc(b.statusLabel)}</span></td><td>${esc(b.window || '')}</td></tr>`).join('')}
-      </tbody></table></div>` : '<div class="empty-note">لا توجد حجوزات اليوم.</div>'}`;
-  } catch (e) { box.innerHTML = alertBox(e.message); }
+    const r = await api('bookings', { cityId: S.cityId });
+    Object.assign(RC, { list: r.bookings, now: r.now || '', at: Date.now(), grace: r.graceMin || 5 });
+    renderToday();
+  } catch (e) { if (manual || !RC.list.length) box.innerHTML = alertBox(e.message); }
+  if (S && S.tab === 'reception') pollTimer = setTimeout(loadToday, document.hidden ? RC_POLL_MS * 3 : RC_POLL_MS);
+}
+
+function renderToday() {
+  const box = document.getElementById('today');
+  if (!box) return;
+  document.getElementById('rmsg').innerHTML = alertBox(RC.msg) + alertBox(RC.ok, true);
+  const all = RC.list;
+  document.getElementById('rf').innerHTML = FILTERS.map(([k, t]) =>
+    `<button type="button" data-f="${k}" aria-pressed="${RC.filter === k}">${t} <b>${arNum(all.filter((b) => inFilter(b, k)).length)}</b></button>`).join('');
+  document.querySelectorAll('#rf [data-f]').forEach((b) => b.onclick = () => { RC.filter = b.dataset.f; renderToday(); });
+  const words = plain(RC.q).trim().split(/\s+/).filter(Boolean);
+  const rows = all.filter((b) => inFilter(b, RC.filter)).filter((b) => {
+    if (!words.length) return true;
+    const hay = plain([b.customerName, b.nidMasked, b.queueNo, b.code, b.serviceName].join(' '));
+    return words.every((w) => hay.includes(w));
+  });
+  const nm = nowMin();
+  box.innerHTML = rows.length ? `<div class="scroll"><table class="tbl"><thead><tr>
+      <th>الموعد</th><th>الاسم</th><th>الرقم القومي</th><th>الخدمة</th><th>رقم الدور</th><th>الحالة</th><th></th></tr></thead><tbody>
+    ${rows.map((b) => {
+      let warn = '';
+      if (b.status === 'booked' && b.slot) {
+        const over = nm - toMin(b.slot);
+        if (over > 0) warn = `<span class="warn">متأخر ${arNum(Math.floor(over))} د · يُلغى بعد ${arNum(Math.max(0, Math.ceil(RC.grace - over)))} د</span>`;
+      }
+      const act = b.status === 'booked' ? `<button class="btn green small" data-in="${esc(b.code)}">حضر</button>` : '';
+      return `<tr class="${b.status === 'booked' ? '' : 'dim'}">
+        <td class="slot">${slotAr(b.slot)}</td>
+        <td class="name">${esc(b.customerName || '—')}</td>
+        <td class="nid">${esc(b.nidMasked)}</td>
+        <td>${esc(b.serviceName)}</td>
+        <td class="qno">${esc(b.queueNo)}</td>
+        <td><span class="tag ${esc(b.status)}">${esc(b.statusLabel)}</span>${b.window ? ' <small>' + esc(b.window) + '</small>' : ''}${warn}</td>
+        <td>${act}</td></tr>`;
+    }).join('')}</tbody></table></div>`
+    : `<div class="empty-note">${all.length ? 'لا توجد حجوزات مطابقة.' : 'لا توجد حجوزات اليوم.'}</div>`;
+  box.querySelectorAll('[data-in]').forEach((btn) => btn.onclick = () => checkIn(btn));
+}
+
+async function checkIn(btn) {
+  const b = RC.list.find((x) => x.code === btn.dataset.in);
+  busy(btn);
+  RC.msg = ''; RC.ok = '';
+  try {
+    const r = await api('checkIn', { code: b.code });
+    if (r.late) RC.msg = (b.customerName ? b.customerName + ': ' : '') + r.error;
+    else RC.ok = `تم تسجيل حضور ${b.customerName || b.nidMasked} · رقم الدور ${r.queueNo} · ${r.serviceName} · ${r.ahead ? 'أمامه ' + arNum(r.ahead) + ' في الانتظار' : 'الأول في الانتظار'}`;
+  } catch (e) { RC.msg = e.message; }
+  const q = document.getElementById('rq'); if (q) q.select();
+  await loadToday();
 }
 
 // ---------- الشباك ----------
@@ -472,9 +462,10 @@ function renderTeller(msg, okMsg) {
           <span class="qno">${cur ? esc(cur.q) : '—'}</span>
           ${cur ? `<div class="svc">${esc(cur.svcName)}</div>
             <div class="meta">${cur.name ? esc(cur.name) + ' · ' : ''}اتنادى ${ago(now - cur.at)}${cur.from ? ' · محوّل من ' + esc(cur.from) : ''}</div>
+            <div class="calls">عدد مرات النداء <b id="ncalls">${arNum(cur.calls || 1)}</b></div>
             <div class="acts">
               <button class="btn green" id="done">تم</button>
-              <button class="btn gold" id="recall">إعادة نداء</button>
+              <button class="btn gold" id="recall">إعادة النداء</button>
             </div>
             <div class="xfer">
               <select id="xferTo" aria-label="تحويل لشباك"><option value="">تحويل لشباك تاني</option>${others.map((w) => `<option value="${esc(w.id)}" ${w.id === kept ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
@@ -504,6 +495,7 @@ function renderTeller(msg, okMsg) {
   };
   act('call', 'tellerCall', {});
   act('recall', 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة');
+  recallCooldown(cur);
   act('done', 'tellerFinish', { result: 'done' });
   act('noshow', 'tellerFinish', { result: 'noshow' });
   const xfer = document.getElementById('xfer');
@@ -513,6 +505,23 @@ function renderTeller(msg, okMsg) {
     run(xfer, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
   };
   main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => run(b, 'tellerCall', { code: b.dataset.call }));
+}
+
+// زرار إعادة النداء بيتقفل 15 ثانية بعد كل نداء، وعليه العد التنازلي
+const RECALL_SEC = 15;
+let cdTimer = null;
+function recallCooldown(cur) {
+  clearInterval(cdTimer);
+  const btn = document.getElementById('recall');
+  if (!btn || !cur) return;
+  const tick = () => {
+    const left = Math.ceil(RECALL_SEC - (Date.now() - (Q.skew || 0) - (cur.lastCall || cur.at || 0)) / 1000);
+    if (!document.body.contains(btn)) return clearInterval(cdTimer);
+    if (left > 0) { btn.disabled = true; btn.textContent = 'إعادة النداء بعد ' + arNum(left) + ' ث'; }
+    else { btn.disabled = false; btn.textContent = 'إعادة النداء'; clearInterval(cdTimer); }
+  };
+  tick();
+  cdTimer = setInterval(tick, 500);
 }
 
 async function run(btn, action, extra, okMsg) {
