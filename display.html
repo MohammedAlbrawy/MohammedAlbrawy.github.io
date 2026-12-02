@@ -9,7 +9,7 @@
 <title>شاشة الانتظار · مركز خدمات المواطنين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
   /* الشاشة دايمًا غامقة: بتتشاف من بعيد في صالة منورة */
   :root {
@@ -27,7 +27,7 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; }
   :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, sans-serif; overflow: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: 'Tajawal', 'Segoe UI', Tahoma, sans-serif; overflow: hidden; }
   .qno { direction: ltr; unicode-bidi: isolate; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 
   .screen { height: 100%; display: grid; grid-template-rows: auto 1fr auto; }
@@ -43,7 +43,7 @@
   /* النداء الحالي: الحاجة الوحيدة اللي تشد العين */
   .call { background: var(--gold); color: var(--gold-ink); border-radius: 2.4vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 3vh; min-height: 0; }
   .call .lbl { font-size: 3.4vh; font-weight: 500; }
-  .call .num { font-size: min(24vh, 13vw); line-height: 1; margin: 1.5vh 0; white-space: nowrap; }
+  .call .num { font-size: min(24vh, 13vw); line-height: 1.2; margin: 1vh 0 0; white-space: nowrap; }
   .call .win { font-size: 6vh; font-weight: 700; line-height: 1.2; }
   .call .svc { font-size: 2.8vh; margin-top: 1vh; opacity: .8; }
   .call.idle { background: var(--panel); color: var(--ink-2); }
@@ -57,7 +57,7 @@
   .body > .media { grid-area: media; } .body > .call { grid-area: call; } .body > .wins { grid-area: wins; }
   .body .call { padding: 2vh; border-radius: 2vh; }
   .body .call .lbl { font-size: 2.8vh; }
-  .body .call .num { font-size: min(14vh, 7vw); margin: 1vh 0; }
+  .body .call .num { font-size: min(14vh, 7vw); margin: .5vh 0 0; }
   .body .call .win { font-size: 4.6vh; }
   .media { position: relative; background: #000; border-radius: 2.4vh; overflow: hidden; min-height: 0; }
   .media .stage { position: absolute; inset: 0; }
@@ -244,43 +244,67 @@ function speakParts(r) {
   return ['عميل رقم', spokenCode(r.q), 'يتوجه إلى ' + spokenWindow(r.winName)];
 }
 function speakText(r) { const p = speakParts(r); return `${p[0]} ${p[1]}، ${p[2]}`; }
-// الصوت العربي: قايمة الأصوات بتتحمّل متأخر، فبنستناها. الأفضل مصري، وبعده أي عربي، والأصوات الطبيعية (Natural/Online) الأول
-let arVoice = null;
+// الصوت: مثبّت على «سلمى» المصري (Microsoft Salma - Arabic (Egypt)). موجود في متصفح Microsoft Edge
+// (النسخة Online (Natural) محتاجة إنترنت). لو مش موجود: أقرب صوت عربي مصري، ويظهر تنبيه على الشاشة.
+// قايمة الأصوات بتتحمّل متأخر، فبنستنى سلمى بالذات لحد 6 ثواني، ولو ظهرت بعد كده بنتحول لها.
+const PREFERRED_VOICE = /salma/i;
+let arVoice = null, backupVoice = null;
+const isSalma = (v) => !!v && PREFERRED_VOICE.test(v.name);
 function pickVoice() {
   if (!('speechSynthesis' in window)) return null;
-  const ar = speechSynthesis.getVoices().filter((x) => /^ar/i.test(x.lang));
+  const all = speechSynthesis.getVoices();
+  const salma = all.filter((x) => PREFERRED_VOICE.test(x.name))
+    .sort((a, b) => (/natural|online/i.test(b.name) ? 1 : 0) - (/natural|online/i.test(a.name) ? 1 : 0));
+  const ar = all.filter((x) => /^ar/i.test(x.lang) && !PREFERRED_VOICE.test(x.name));
   const score = (x) => (/^ar-EG/i.test(x.lang) ? 4 : 0) + (/natural|online|neural/i.test(x.name) ? 2 : 0) + (/google/i.test(x.name) ? 1 : 0);
-  arVoice = ar.sort((a, b) => score(b) - score(a))[0] || null;
+  ar.sort((a, b) => score(b) - score(a));
+  // الاحتياطي: صوت محلي (مش Online) علشان يشتغل لو النت فصل
+  backupVoice = salma.find((x) => !/online/i.test(x.name)) || ar.find((x) => x.localService) || ar[0] || null;
+  arVoice = salma[0] || ar[0] || null;
   return arVoice;
 }
 function loadVoices() {
   return new Promise((done) => {
     if (!('speechSynthesis' in window)) return done(null);
-    if (pickVoice()) return done(arVoice);
-    const t = setTimeout(() => done(pickVoice()), 3000);
-    speechSynthesis.addEventListener('voiceschanged', () => { if (pickVoice()) { clearTimeout(t); done(arVoice); } });
+    if (isSalma(pickVoice())) return done(arVoice);
+    const t = setTimeout(() => done(pickVoice()), 6000);
+    speechSynthesis.addEventListener('voiceschanged', () => {
+      const had = isSalma(arVoice);
+      if (isSalma(pickVoice())) { clearTimeout(t); done(arVoice); if (!had) showVoice(); }
+    });
   });
 }
 function showVoice() {
   const el = document.getElementById('voice');
+  if (!el) return;
   el.hidden = false;
-  if (arVoice) { el.className = 'voice'; el.textContent = 'الصوت: ' + arVoice.name; }
-  else {
+  if (isSalma(arVoice)) { el.className = 'voice'; el.textContent = 'الصوت: سلمى (مصري)'; }
+  else if (arVoice) {
     el.className = 'voice bad';
-    el.textContent = 'لا يوجد صوت عربي على هذا الجهاز، لذلك النداء بالجرس فقط. افتح الشاشة من متصفح Microsoft Edge، أو أضف اللغة العربية للنطق من إعدادات الجهاز.';
+    el.textContent = 'صوت «سلمى» غير متاح على هذا المتصفح، والنداء الآن بصوت: ' + arVoice.name + '. لتثبيت صوت سلمى افتح الشاشة من متصفح Microsoft Edge.';
+  } else {
+    el.className = 'voice bad';
+    el.textContent = 'لا يوجد صوت عربي على هذا الجهاز، لذلك النداء بالجرس فقط. افتح الشاشة من متصفح Microsoft Edge لاستخدام صوت «سلمى».';
   }
 }
-function speak(text) {
+function speakWith(text, voice) {
   return new Promise((done) => {
-    // من غير صوت عربي المتصفح بيقرا بالإنجليزي، فالأفضل نكتفي بالجرس
-    if (!('speechSynthesis' in window) || !arVoice) return done();
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = arVoice.lang || 'ar-EG'; u.rate = .9;
-    u.voice = arVoice;
-    u.onend = u.onerror = done;
+    u.voice = voice; u.lang = voice.lang || 'ar-EG'; u.rate = .9;
+    let ended = false;
+    const fin = (ok) => { if (!ended) { ended = true; done(ok); } };
+    u.onend = () => fin(true);
+    u.onerror = () => fin(false);
     speechSynthesis.speak(u);
-    setTimeout(done, 8000);
+    setTimeout(() => fin(true), 8000);
   });
+}
+async function speak(text) {
+  // من غير صوت عربي المتصفح بيقرا بالإنجليزي، فالأفضل نكتفي بالجرس
+  if (!('speechSynthesis' in window) || !arVoice) return;
+  const ok = await speakWith(text, arVoice);
+  // سلمى Online وقعت (غالباً النت): نعيد الجملة بالصوت المحلي
+  if (!ok && backupVoice && backupVoice !== arVoice) await speakWith(text, backupVoice);
 }
 const announceQ = [];
 let announcing = false;
