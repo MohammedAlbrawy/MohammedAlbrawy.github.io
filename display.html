@@ -247,7 +247,8 @@ function speakText(r) { const p = speakParts(r); return `${p[0]} ${p[1]}، ${p[2
 // الصوت: مثبّت على «سلمى» المصري (Microsoft Salma - Arabic (Egypt)). موجود في متصفح Microsoft Edge
 // (النسخة Online (Natural) محتاجة إنترنت). لو مش موجود: أقرب صوت عربي مصري، ويظهر تنبيه على الشاشة.
 // قايمة الأصوات بتتحمّل متأخر، فبنستنى سلمى بالذات لحد 6 ثواني، ولو ظهرت بعد كده بنتحول لها.
-const PREFERRED_VOICE = /salma/i;
+// Edge بالعربي بيكتب الاسم «Microsoft سلمى Online (Natural)»، وبالإنجليزي «Microsoft Salma …»
+const PREFERRED_VOICE = /salma|سلمى|سلمي/i;
 let arVoice = null, backupVoice = null;
 const isSalma = (v) => !!v && PREFERRED_VOICE.test(v.name);
 function pickVoice() {
