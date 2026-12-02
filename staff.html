@@ -175,6 +175,7 @@
   .emptybox { background: var(--paper); }
   .emptybox .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
   .who-w.brk { color: var(--danger); }
+  .who-w.hld { color: #B26B00; }
   .xfer .btn.red { flex: none; }
   .calls { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 15px; color: var(--ink-2); }
   .calls b { background: var(--gold-soft); color: var(--ink); border: 1.5px solid var(--gold); border-radius: 99px; min-width: 32px; padding: 0 8px; font-size: 17px; font-variant-numeric: tabular-nums; }
@@ -555,6 +556,7 @@ function renderTeller(msg, okMsg) {
           <div class="others">${others.map((w) => { const sv = servingAt(w); const st = staffList(w);
             return `<div>${esc(w.name)}${sv.length ? sv.map((t) => `<b class="qno">${esc(t.q)}</b><span class="who-w">👤 ${esc(t.byName || t.by || '')}</span>`).join('') : '<b class="qno">—</b>'}
               ${st.filter((x) => x.brk).map((x) => `<span class="who-w brk">☕ ${esc(x.name)} في راحة</span>`).join('')}
+              ${st.filter((x) => x.hold && !x.brk).map((x) => `<span class="who-w hld">⏸ ${esc(x.name)} انتظار</span>`).join('')}
               ${!sv.length && !st.some((x) => x.brk) ? `<span class="who-w">${st.length ? '👤 ' + esc(st.map((x) => x.name).join('، ')) : 'لا يوجد موظف'}</span>` : ''}
               <span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
         </div>
@@ -574,7 +576,7 @@ function renderTeller(msg, okMsg) {
   on('recall', (b) => run(b, 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة'));
   recallCooldown(cur);
   on('next', (b) => (grace = null, run(b, 'tellerNext', {}, cur ? 'تم إنهاء ' + cur.q + (list.length ? ' ونداء الرقم التالي' : '') : '')));
-  on('hold', () => { if (!hold) grace = null; setHold(win, !hold); renderTeller('', !hold ? 'تم إيقاف النداء التلقائي حتى تضغط «انتظار» مرة أخرى' : 'تم تشغيل النداء التلقائي'); });
+  on('hold', (b) => { if (!hold) grace = null; run(b, 'tellerHold', { on: !hold }, !hold ? 'تم إيقاف النداء التلقائي حتى تضغط «انتظار» مرة أخرى' : 'تم تشغيل النداء التلقائي'); });
   on('brk', (b) => (grace = null, run(b, 'tellerBreak', { on: !brk }, !brk ? 'بدأت الراحة' : 'انتهت الراحة')));
   on('brk2', (b) => (grace = null, run(b, 'tellerBreak', { on: true }, 'بدأت الراحة')));
   on('pull', (b) => run(b, 'tellerPull', {}, 'تمت إضافة عملاء إلى قائمة انتظارك'));
@@ -597,9 +599,8 @@ function staffList(w) {
   if (x.by) return [{ name: x.name }];
   return Object.values(x).sort((a, b) => b.at - a.at);
 }
-const holdKey = (w) => 'cb-hold-' + w.id + '-' + me();
-const isHold = (w) => { try { return localStorage.getItem(holdKey(w)) === '1'; } catch (_) { return false; } };
-const setHold = (w, v) => { try { v ? localStorage.setItem(holdKey(w), '1') : localStorage.removeItem(holdKey(w)); } catch (_) {} };
+// «انتظار» محفوظ على السيرفر علشان مدته تتسجل في التقرير والزملاء يشوفوه
+const isHold = (w) => !!((((Q.staff || {})[w.id] || {})[me()] || {}).hold);
 const SERVICE_MIN = 15;     // وقت خدمة العميل
 const AUTO_GRACE_SEC = 20;  // لو الموظف مشغول، بنستنى 20 ثانية علشان زميل فاضي ياخده الأول
 const autoDone = {};
@@ -704,7 +705,7 @@ const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', ci
 // زمن الخدمة: من "نداء الرقم التالي" لحد "تم". الفاصل: من "تم" لحد النداء اللي بعده لنفس الموظف
 const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const dur = (s) => (s === null || s === undefined || isNaN(s) ? '—' : arNum(Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0')));
-const RESULT_AR = { attended: 'تمت الخدمة', noshow: 'لم يحضر', transfer: 'تحويل', break: 'راحة' };
+const RESULT_AR = { attended: 'تمت الخدمة', noshow: 'لم يحضر', transfer: 'تحويل', break: 'راحة', hold: 'انتظار' };
 let REP = null;
 
 function reportPanel() {
@@ -717,7 +718,8 @@ function reportPanel() {
         <div><label for="rFrom">من</label><input type="date" id="rFrom" value="${d}" max="${d}"></div>
         <div><label for="rTo">إلى</label><input type="date" id="rTo" value="${d}" max="${d}"></div>
         <div style="flex:none;min-width:0"><button class="btn" id="repGo">عرض التقرير</button></div>
-        <div style="flex:none;min-width:0"><button type="button" class="btn ghost" id="repCsv" disabled>تحميل Excel (CSV)</button></div>
+        <div style="flex:none;min-width:0"><button type="button" class="btn green" id="repXlsx" disabled>تحميل Customer Service Logs (Excel)</button></div>
+        <div style="flex:none;min-width:0"><button type="button" class="btn ghost small" id="repCsv" disabled>CSV</button></div>
       </form>
       <div id="repOut" style="margin-top:14px"></div>
     </section>`;
@@ -731,16 +733,18 @@ function bindReport() {
     try {
       REP = await api('tellerReport', { cityId: S.cityId, from: document.getElementById('rFrom').value, to: document.getElementById('rTo').value });
       idle(btn); renderReport();
-    } catch (err) { idle(btn); REP = null; out.innerHTML = alertBox(err.message); document.getElementById('repCsv').disabled = true; }
+    } catch (err) { idle(btn); REP = null; out.innerHTML = alertBox(err.message); document.getElementById('repCsv').disabled = true; document.getElementById('repXlsx').disabled = true; }
   };
   document.getElementById('repCsv').onclick = downloadReport;
+  document.getElementById('repXlsx').onclick = () => downloadLogs(document.getElementById('repXlsx'));
 }
 
 function renderReport() {
   const out = document.getElementById('repOut');
   document.getElementById('repCsv').disabled = !REP.summary.length;
+  document.getElementById('repXlsx').disabled = !REP.summary.length;
   if (!REP.summary.length) { out.innerHTML = '<div class="empty-note">لا توجد بيانات للشبابيك في هذه الفترة.</div>'; return; }
-  const tot = REP.summary.reduce((a, r) => ({ served: a.served + r.served, noshow: a.noshow + r.noshow, transfer: a.transfer + r.transfer, breaks: a.breaks + (r.breaks || 0) }), { served: 0, noshow: 0, transfer: 0, breaks: 0 });
+  const tot = REP.summary.reduce((a, r) => ({ served: a.served + r.served, noshow: a.noshow + r.noshow, transfer: a.transfer + r.transfer, breaks: a.breaks + (r.breaks || 0), holds: a.holds + (r.holds || 0) }), { served: 0, noshow: 0, transfer: 0, breaks: 0, holds: 0 });
   out.innerHTML = `
     <div class="stats">
       <div><b>${arNum(REP.summary.length)}</b><span>موظف</span></div>
@@ -748,23 +752,78 @@ function renderReport() {
       <div><b>${arNum(tot.noshow)}</b><span>لم يحضر</span></div>
       <div><b>${arNum(tot.transfer)}</b><span>تحويل</span></div>
       <div><b>${arNum(tot.breaks)}</b><span>مرات راحة</span></div>
+      <div><b>${arNum(tot.holds)}</b><span>مرات انتظار</span></div>
     </div>
     <div class="scroll"><table class="tbl"><thead><tr>
       <th>الموظف</th><th>الشبابيك</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th>
-      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th><th>مرات الراحة</th><th>إجمالي الراحة</th>
+      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th><th>مرات الراحة</th><th>إجمالي الراحة</th><th>مرات الانتظار</th><th>إجمالي الانتظار</th><th>مدة التواجد</th>
     </tr></thead><tbody>
     ${REP.summary.map((r) => `<tr>
       <td><b>${esc(r.displayName)}</b><br><small class="hint"><bdi>${esc(r.username)}</bdi></small></td>
       <td>${esc(r.windows)}</td><td>${arNum(r.served)}</td><td>${arNum(r.noshow)}</td><td>${arNum(r.transfer)}</td>
       <td><b>${dur(r.avgService)}</b></td><td>${dur(r.minService)}</td><td>${dur(r.maxService)}</td>
-      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td><td>${arNum(r.breaks || 0)}</td><td>${dur(r.breakSec || 0)}</td></tr>`).join('')}
+      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td><td>${arNum(r.breaks || 0)}</td><td>${dur(r.breakSec || 0)}</td><td>${arNum(r.holds || 0)}</td><td>${dur(r.holdSec || 0)}</td><td>${durH(r.presence)}</td></tr>`).join('')}
     </tbody></table></div>
+    ${(REP.services || []).length ? `<h3 style="margin-top:16px">الخدمات</h3>
+    <div class="scroll"><table class="tbl"><thead><tr><th>الخدمة</th><th>الإجمالي</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th><th>متوسط زمن التنفيذ</th><th>أقل</th><th>أكبر</th><th>إجمالي وقت التنفيذ</th></tr></thead><tbody>
+    ${REP.services.map((x) => `<tr><td><b>${esc(x.serviceName)}</b></td><td>${arNum(x.total)}</td><td>${arNum(x.served)}</td><td>${arNum(x.noshow)}</td><td>${arNum(x.transfer)}</td>
+      <td><b>${dur(x.avgService)}</b></td><td>${dur(x.minService)}</td><td>${dur(x.maxService)}</td><td>${durH(x.busy)}</td></tr>`).join('')}
+    </tbody></table></div>` : ''}
     <details style="margin-top:12px"><summary>التفاصيل: كل رقم وكل راحة (${arNum(REP.details.length)})</summary>
       <div class="scroll"><table class="tbl"><thead><tr><th>اليوم</th><th>الموظف</th><th>الشباك</th><th>الكود</th><th>الخدمة</th><th>النداء</th><th>الانتهاء</th><th>النتيجة</th><th>المدة</th></tr></thead><tbody>
       ${REP.details.map((d) => `<tr><td>${esc(d.date)}</td><td>${esc(d.displayName)}</td><td>${esc(d.windowName)}</td><td><bdi dir="ltr">${esc(d.code)}</bdi></td><td>${esc(d.serviceName)}</td>
-        <td>${esc((d.calledAt || '').slice(11))}</td><td>${esc((d.endedAt || '').slice(11))}</td><td>${esc(RESULT_AR[d.result] || d.result)}</td><td>${dur(d.seconds)}</td></tr>`).join('')}
+        <td>${esc((d.calledAt || '').slice(11))}</td><td>${esc((d.endedAt || '').slice(11))}</td><td>${esc(RESULT_AR[d.result] || d.result)}${d.note ? ' <small>' + esc(d.note) + '</small>' : ''}</td><td>${dur(d.seconds)}</td></tr>`).join('')}
       </tbody></table></div>
     </details>`;
+}
+
+// س:د:ث للمدد الطويلة
+const durH = (s) => (s === null || s === undefined || isNaN(s) ? '—' : arNum(Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(Math.round(s % 60)).padStart(2, '0')));
+
+// ---------- Customer Service Logs: ملف Excel فيه 4 شيتات ----------
+let XLSX_P = null;
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve(window.XLSX);
+  return XLSX_P = XLSX_P || new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    sc.onload = () => ok(window.XLSX); sc.onerror = () => { XLSX_P = null; no(new Error('تعذر تحميل مكتبة Excel، يرجى التأكد من الاتصال بالإنترنت أو استخدام CSV')); };
+    document.head.appendChild(sc);
+  });
+}
+async function downloadLogs(btn) {
+  if (!REP) return;
+  busy(btn, 'جاري التجهيز');
+  try {
+    const X = await loadXlsx();
+    const t = (s) => (s === null || s === undefined || s === '' || isNaN(s) ? '' : Math.floor(s / 3600) + ':' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(Math.round(s % 60)).padStart(2, '0'));
+    const head = [['Customer Service Logs — ' + REP.cityName], ['الفترة: من ' + REP.from + ' إلى ' + REP.to], []];
+    const sheet = (rows, widths) => { const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = widths.map((w) => ({ wch: w })); return ws; };
+    const wb = X.utils.book_new();
+    wb.Workbook = { Views: [{ RTL: true }] };
+    X.utils.book_append_sheet(wb, sheet(head.concat([
+      ['الموظف', 'اسم المستخدم', 'الشبابيك', 'تمت الخدمة', 'لم يحضر', 'تحويلات لشبابيك أخرى', 'متوسط زمن الخدمة', 'أقل', 'أكبر',
+        'إجمالي وقت الشغل (الخدمة)', 'عدد الراحات', 'إجمالي الراحة', 'عدد مرات الانتظار', 'إجمالي الانتظار', 'متوسط الفاصل بين العملاء', 'أول نشاط', 'آخر نشاط', 'مدة التواجد'],
+      ...REP.summary.map((r) => [r.displayName, r.username, r.windows, r.served, r.noshow, r.transfer, t(r.avgService), t(r.minService), t(r.maxService),
+        t(r.busy), r.breaks || 0, t(r.breakSec || 0), r.holds || 0, t(r.holdSec || 0), t(r.avgGap), r.first || '', r.last || '', t(r.presence)]),
+    ]), [22, 16, 16, 10, 10, 12, 12, 10, 10, 14, 10, 12, 12, 12, 14, 20, 20, 12]), 'ملخص الموظفين');
+    X.utils.book_append_sheet(wb, sheet(head.concat([
+      ['الخدمة', 'الإجمالي', 'تمت الخدمة', 'لم يحضر', 'تحويل', 'متوسط زمن التنفيذ', 'أقل', 'أكبر', 'إجمالي وقت التنفيذ'],
+      ...(REP.services || []).map((x) => [x.serviceName, x.total, x.served, x.noshow, x.transfer, t(x.avgService), t(x.minService), t(x.maxService), t(x.busy)]),
+    ]), [40, 10, 10, 10, 10, 14, 10, 10, 14]), 'الخدمات');
+    const svc = REP.details.filter((d) => !['break', 'hold'].includes(d.result));
+    X.utils.book_append_sheet(wb, sheet(head.concat([
+      ['اليوم', 'الموظف', 'الشباك', 'الكود', 'الخدمة', 'وقت النداء', 'وقت الانتهاء', 'الوقت المستغرق', 'بالثواني', 'النتيجة', 'مرات النداء', 'ملاحظة'],
+      ...svc.map((d) => [d.date, d.displayName, d.windowName, d.code, d.serviceName, (d.calledAt || '').slice(11), (d.endedAt || '').slice(11), t(d.seconds), d.seconds ?? '', RESULT_AR[d.result] || d.result, d.calls || '', d.note || '']),
+    ]), [11, 20, 12, 22, 36, 10, 10, 12, 9, 12, 10, 18]), 'سجل الخدمات');
+    const pauses = REP.details.filter((d) => ['break', 'hold'].includes(d.result));
+    X.utils.book_append_sheet(wb, sheet(head.concat([
+      ['اليوم', 'الموظف', 'الشباك', 'النوع', 'من', 'إلى', 'المدة', 'بالثواني'],
+      ...pauses.map((d) => [d.date, d.displayName, d.windowName, RESULT_AR[d.result], (d.calledAt || '').slice(11), (d.endedAt || '').slice(11), t(d.seconds), d.seconds ?? '']),
+    ]), [11, 20, 12, 10, 10, 10, 10, 9]), 'الراحات والانتظار');
+    X.writeFile(wb, 'customer-service-logs-' + REP.cityId + '-' + REP.from + (REP.to !== REP.from ? '_' + REP.to : '') + '.xlsx');
+    idle(btn);
+  } catch (e) { idle(btn); document.getElementById('repOut').insertAdjacentHTML('afterbegin', alertBox(e.message)); }
 }
 
 function downloadReport() {
