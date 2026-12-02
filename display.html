@@ -122,6 +122,10 @@
     .body { grid-template-areas: "media" "call" "wins"; grid-template-rows: 1.2fr auto 1fr; }
     .call .num { font-size: 16vh; }
   }
+  /* ===== العلامة المائية وحقوق الملكية (ركن مربع الإعلانات) ===== */
+  .wm { position: absolute; top: 1.4vh; inset-inline-end: 1.2vw; z-index: 3; display: flex; align-items: center; gap: .6vw;
+    font-size: 1.35vh; color: #fff; opacity: .5; pointer-events: none; user-select: none; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .wm img { height: 3vh; width: auto; }
 </style>
 </head>
 <body>
@@ -133,6 +137,7 @@
   </header>
   <div class="body" id="body">
     <section class="media" id="media" aria-label="مشغل الإعلانات والتعليمات">
+      <div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة</span></div>
       <div class="stage" id="stage"></div>
       <div class="bar" id="bar">
         <div class="seek" id="seek" title="تقديم وتأخير"><i id="prog"></i></div>
@@ -663,5 +668,6 @@ async function gate() {
 }
 gate();
 </script>
+<script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });</script>
 </body>
 </html>

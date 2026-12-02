@@ -206,6 +206,12 @@
   .check input { width: auto; }
   .link-box { display: flex; gap: 8px; }
   .link-box input { flex: 1; }
+  /* ===== العلامة المائية وحقوق الملكية ===== */
+  body { padding-bottom: 30px; }
+  .wm { position: fixed; inset-inline-start: 10px; bottom: 8px; z-index: 50; display: flex; align-items: center; gap: 6px;
+    font-size: 11px; line-height: 1.3; color: var(--ink-2); opacity: .55; pointer-events: none; user-select: none; }
+  .wm img { width: 18px; height: 20px; object-fit: contain; filter: grayscale(.3); }
+  @media print { .wm { position: static; opacity: 1; margin-top: 12px; } }
 </style>
 </head>
 <body>
@@ -876,5 +882,7 @@ if (S && S.token) {
   api('me').then((r) => { S.user = r.user; S.cities = r.cities; save(); }).catch(() => {});
 } else showLogin();
 </script>
+<div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة · جميع الحقوق محفوظة</span></div>
+<script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });</script>
 </body>
 </html>
