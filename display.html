@@ -102,6 +102,10 @@
   footer .box .v { color: var(--gold); font-weight: 700; font-size: 3.4vh; }
   footer .off { color: #F08C84; }
   .voice { position: fixed; left: 12px; bottom: 8px; font-size: 12px; color: rgba(255,255,255,.45); }
+  .voice { cursor: pointer; z-index: 5; }
+  .vpick { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 20; background: #F6ECD5; color: #10222F; border: 2px solid #C4952F; border-radius: 14px; padding: 18px 22px; display: flex; flex-direction: column; gap: 12px; font-size: 18px; min-width: 420px; }
+  .vpick select, .vpick button { font: inherit; font-size: 16px; padding: 8px 12px; border-radius: 8px; border: 1px solid #C4952F; background: #fff; color: #10222F; }
+  .vpick button { cursor: pointer; }
   .voice.bad { left: 50%; transform: translateX(-50%); bottom: 64px; font-size: 18px; color: #10222F; background: #F6ECD5; border: 2px solid #C4952F; border-radius: 12px; padding: 10px 18px; max-width: 90vw; text-align: center; }
 
   .gate { position: fixed; inset: 0; background: rgba(6, 25, 38, .92); display: flex; align-items: center; justify-content: center; z-index: 5; }
@@ -248,26 +252,31 @@ function speakText(r) { const p = speakParts(r); return `${p[0]} ${p[1]}، ${p[2
 // (النسخة Online (Natural) محتاجة إنترنت). لو مش موجود: أقرب صوت عربي مصري، ويظهر تنبيه على الشاشة.
 // قايمة الأصوات بتتحمّل متأخر، فبنستنى سلمى بالذات لحد 6 ثواني، ولو ظهرت بعد كده بنتحول لها.
 // Edge بالعربي بيكتب الاسم «Microsoft سلمى Online (Natural)»، وبالإنجليزي «Microsoft Salma …»
-const PREFERRED_VOICE = /salma|سلمى|سلمي/i;
+// بنوحّد الحروف قبل المقارنة (ى / ي / ی) علشان أي كتابة للاسم تتعرف
+const PREFERRED_VOICE = /salma|سلم[ىيیاة]/i;
+const vName = (v) => String(v && v.name || '').normalize('NFKC');
+// الموظف يقدر يختار الصوت بنفسه بالضغط على اسم الصوت تحت الشاشة، والاختيار بيتحفظ على الجهاز
+const savedVoice = () => { try { return localStorage.getItem('cb-voice') || ''; } catch (_) { return ''; } };
 let arVoice = null, backupVoice = null;
-const isSalma = (v) => !!v && PREFERRED_VOICE.test(v.name);
+const isSalma = (v) => !!v && PREFERRED_VOICE.test(vName(v));
 function pickVoice() {
   if (!('speechSynthesis' in window)) return null;
   const all = speechSynthesis.getVoices();
-  const salma = all.filter((x) => PREFERRED_VOICE.test(x.name))
+  const chosen = savedVoice() && all.find((x) => x.name === savedVoice());
+  const salma = all.filter((x) => PREFERRED_VOICE.test(vName(x)))
     .sort((a, b) => (/natural|online/i.test(b.name) ? 1 : 0) - (/natural|online/i.test(a.name) ? 1 : 0));
-  const ar = all.filter((x) => /^ar/i.test(x.lang) && !PREFERRED_VOICE.test(x.name));
+  const ar = all.filter((x) => /^ar/i.test(x.lang) && !PREFERRED_VOICE.test(vName(x)));
   const score = (x) => (/^ar-EG/i.test(x.lang) ? 4 : 0) + (/natural|online|neural/i.test(x.name) ? 2 : 0) + (/google/i.test(x.name) ? 1 : 0);
   ar.sort((a, b) => score(b) - score(a));
   // الاحتياطي: صوت محلي (مش Online) علشان يشتغل لو النت فصل
   backupVoice = salma.find((x) => !/online/i.test(x.name)) || ar.find((x) => x.localService) || ar[0] || null;
-  arVoice = salma[0] || ar[0] || null;
+  arVoice = chosen || salma[0] || ar[0] || null;
   return arVoice;
 }
 function loadVoices() {
   return new Promise((done) => {
     if (!('speechSynthesis' in window)) return done(null);
-    if (isSalma(pickVoice())) return done(arVoice);
+    if (isSalma(pickVoice()) || (arVoice && arVoice.name === savedVoice())) return done(arVoice);
     const t = setTimeout(() => done(pickVoice()), 6000);
     speechSynthesis.addEventListener('voiceschanged', () => {
       const had = isSalma(arVoice);
@@ -279,14 +288,32 @@ function showVoice() {
   const el = document.getElementById('voice');
   if (!el) return;
   el.hidden = false;
-  if (isSalma(arVoice)) { el.className = 'voice'; el.textContent = 'الصوت: سلمى (مصري)'; }
+  el.title = 'اضغط لاختيار صوت النداء';
+  el.onclick = openVoicePicker;
+  if (isSalma(arVoice) || (arVoice && arVoice.name === savedVoice())) { el.className = 'voice'; el.textContent = 'الصوت: ' + (isSalma(arVoice) ? 'سلمى (مصري)' : arVoice.name); }
   else if (arVoice) {
     el.className = 'voice bad';
-    el.textContent = 'صوت «سلمى» غير متاح على هذا المتصفح، والنداء الآن بصوت: ' + arVoice.name + '. لتثبيت صوت سلمى افتح الشاشة من متصفح Microsoft Edge.';
+    el.textContent = 'صوت «سلمى» غير متاح على هذا المتصفح، والنداء الآن بصوت: ' + arVoice.name + '. افتح الشاشة من Microsoft Edge، أو اضغط هنا لاختيار الصوت.';
   } else {
     el.className = 'voice bad';
     el.textContent = 'لا يوجد صوت عربي على هذا الجهاز، لذلك النداء بالجرس فقط. افتح الشاشة من متصفح Microsoft Edge لاستخدام صوت «سلمى».';
   }
+}
+// قايمة الأصوات العربي: الاختيار بيتحفظ، وبيتجرب فوراً بجملة نداء
+function openVoicePicker() {
+  if (!('speechSynthesis' in window) || document.getElementById('vpick')) return;
+  const all = speechSynthesis.getVoices();
+  const list = all.filter((x) => /^ar/i.test(x.lang));
+  const box = document.createElement('div');
+  box.id = 'vpick'; box.className = 'vpick';
+  box.innerHTML = `<b>صوت النداء</b><select id="vsel">${(list.length ? list : all).map((v) => `<option value="${esc(v.name)}" ${arVoice && v.name === arVoice.name ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select>
+    <div><button type="button" id="vtry">تجربة</button> <button type="button" id="vok">حفظ</button> <button type="button" id="vno">إلغاء</button></div>`;
+  document.body.appendChild(box);
+  const sel = box.querySelector('#vsel');
+  const pick = () => all.find((v) => v.name === sel.value);
+  box.querySelector('#vtry').onclick = () => { speechSynthesis.cancel(); speakWith('عميل رقم A سبعة، يتوجه إلى شباك رقم ثلاثة', pick()); };
+  box.querySelector('#vok').onclick = () => { try { localStorage.setItem('cb-voice', sel.value); } catch (_) {} pickVoice(); showVoice(); box.remove(); };
+  box.querySelector('#vno').onclick = () => box.remove();
 }
 function speakWith(text, voice) {
   return new Promise((done) => {

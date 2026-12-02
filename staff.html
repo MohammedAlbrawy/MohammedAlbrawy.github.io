@@ -147,6 +147,31 @@
   .now.empty .qno { color: var(--line); }
   .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
   .acts .btn { padding: 15px; font-size: 17px; }
+  .tstat { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 4px; }
+  .tstat > div { background: var(--paper); border-radius: 12px; padding: 8px 12px; text-align: right; }
+  .tstat small { display: block; color: var(--ink-2); font-size: 13px; }
+  .tstat .qno { font-size: 22px; }
+  .tstat .tm { display: block; font-size: 14px; font-weight: 700; color: var(--green, #2E6B1F); font-variant-numeric: tabular-nums; }
+  .tstat .tm.red { color: var(--danger); }
+  .now .qno.big { display: block; }
+  .tbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+  .tb { border: 0; border-radius: 14px; padding: 16px 6px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; color: #fff; }
+  .tb:disabled { opacity: .4; cursor: not-allowed; }
+  .tb.call { background: var(--gold); color: var(--gold-ink, #2a1d00); }
+  .tb.hold { background: var(--surface); color: var(--ink); border: 2px solid var(--line); }
+  .tb.hold.on { background: #E9A23B; border-color: #E9A23B; color: #2a1d00; }
+  .tb.next { background: var(--brand); }
+  .tb.brk { background: #2E7D32; }
+  .tb.brk.on { background: var(--danger); }
+  .auto { margin-top: 8px; font-size: 13px; color: var(--ink-2); min-height: 18px; }
+  .brkbox, .emptybox { margin-top: 14px; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
+  .brkbox { background: var(--danger-soft); color: var(--danger); font-size: 18px; }
+  .brkbox b { font-size: 26px; font-variant-numeric: tabular-nums; }
+  .brkbox small, .emptybox small { color: var(--ink-2); font-size: 13px; }
+  .emptybox { background: var(--paper); }
+  .emptybox .acts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .who-w.brk { color: var(--danger); }
+  .xfer .btn.red { flex: none; }
   .calls { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; font-size: 15px; color: var(--ink-2); }
   .calls b { background: var(--gold-soft); color: var(--ink); border: 1.5px solid var(--gold); border-radius: 99px; min-width: 32px; padding: 0 8px; font-size: 17px; font-variant-numeric: tabular-nums; }
   .xfer { display: flex; gap: 8px; margin-top: 10px; }
@@ -466,30 +491,47 @@ function renderTeller(msg, okMsg) {
   const now = Date.now() - (Q.skew || 0);
   const others = wins.filter((w) => w.id !== win.id);
   const kept = document.getElementById('xferTo') && document.getElementById('xferTo').value;
+  const brk = myBreak(win);
+  const hold = isHold(win);
+  const next = list[0];
+  const btnRow = `
+    <div class="tbtns">
+      <button class="tb call" id="recall" ${cur ? '' : 'disabled'}>نداء</button>
+      <button class="tb hold ${hold ? 'on' : ''}" id="hold" aria-pressed="${hold}" title="إيقاف النداء التلقائي">${hold ? 'انتظار ⏸' : 'انتظار'}</button>
+      <button class="tb next" id="next" ${(cur || list.length) && !brk ? '' : 'disabled'}>التالي</button>
+      <button class="tb brk ${brk ? 'on' : ''}" id="brk" aria-pressed="${!!brk}">${brk ? 'إنهاء الراحة' : 'راحة'}</button>
+    </div>`;
   main.innerHTML = `
     <div class="cols">
       <section>
-        <div class="panel now ${cur ? '' : 'empty'}">
+        <div class="panel now ${cur ? '' : 'empty'} ${brk ? 'onbreak' : ''}">
           <div class="row" style="align-items:center;margin-bottom:6px">
             <div style="text-align:right"><b>${esc(win.name)}</b> <span class="wcount">في الانتظار <b>${arNum(list.length)}</b></span></div>
             <div style="flex:none;min-width:0"><button class="btn ghost small" id="chg">تغيير الشباك</button></div>
           </div>
           ${alertBox(msg)}${alertBox(okMsg, true)}
-          <div class="lbl">${cur ? 'الرقم اللي عندك' : 'مفيش حد عند الشباك'}</div>
-          <span class="qno">${cur ? esc(cur.q) : '—'}</span>
-          ${cur ? `<div class="svc">${esc(cur.svcName)}</div>
-            <div class="meta">${cur.name ? esc(cur.name) + ' · ' : ''}اتنادى ${ago(now - cur.at)}${cur.from ? ' · محوّل من ' + esc(cur.from) : ''}</div>
-            <div class="calls">عدد مرات النداء <b id="ncalls">${arNum(cur.calls || 1)}</b></div>
-            <div class="acts">
-              <button class="btn green" id="done">تم</button>
-              <button class="btn gold" id="recall">إعادة النداء</button>
-            </div>
-            <div class="xfer">
+          <div class="tstat">
+            <div><small>يتم خدمة</small><b class="qno">${cur ? esc(cur.q) : '—'}</b>
+              ${cur ? `<span class="tm" id="tmCur" data-at="${cur.at}"></span>` : ''}</div>
+            <div><small>العميل القادم</small><b class="qno">${next ? esc(next.q) : '—'}</b>
+              ${next ? (next.slotAt ? `<span class="tm" id="tmNext" data-at="${next.slotAt}"></span>` : '<span class="tm">بدون موعد</span>') : ''}</div>
+          </div>
+          ${brk ? `<div class="brkbox">☕ أنت في راحة منذ <b id="tmBrk" data-at="${brk}"></b><small>النداء متوقف لحين إنهاء الراحة، ووقت الراحة يُسجَّل في التقرير.</small></div>`
+          : !cur && !list.length ? `<div class="emptybox"><b>لا يوجد عملاء في انتظار هذا الشباك</b>
+              <div class="acts"><button class="btn" id="pull">استكمال · سحب ${arNum(3)} عملاء</button><button class="btn ghost" id="brk2">راحة</button></div>
+              <small>«استكمال» يضيف أول ٣ عملاء وصلوا المركز (من أي خدمة) إلى قائمة انتظارك.</small></div>`
+          : cur ? `<span class="qno big">${esc(cur.q)}</span>
+            <div class="svc">${esc(cur.svcName)}</div>
+            <div class="meta">${[cur.name ? esc(cur.name) : '', cur.slot ? 'موعده ' + slotAr(cur.slot) : '', cur.from ? 'محوّل من ' + esc(cur.from) : ''].filter(Boolean).join(' · ')}</div>
+            <div class="calls">عدد مرات النداء <b id="ncalls">${arNum(cur.calls || 1)}</b></div>`
+          : `<div class="lbl" style="margin-top:14px">اضغط «التالي» لنداء ${esc(next.q)}</div>`}
+          ${btnRow}
+          <div class="auto" id="autoLine"></div>
+          ${cur ? `<div class="xfer">
               <select id="xferTo" aria-label="تحويل لشباك"><option value="">تحويل لشباك تاني</option>${others.map((w) => `<option value="${esc(w.id)}" ${w.id === kept ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
               <button class="btn ghost" id="xfer">تحويل</button>
-            </div>
-            <button class="btn red wide" id="noshow" style="margin-top:10px">لم يحضر</button>`
-          : `<button class="btn wide" id="call" style="margin-top:16px;padding:18px;font-size:19px" ${list.length ? '' : 'disabled'}>نداء الرقم التالي${list.length ? ' · ' + esc(list[0].q) : ''}</button>`}
+              <button class="btn red" id="noshow">لم يحضر</button>
+            </div>` : ''}
         </div>
         ${mates.length ? `<div class="panel mates" style="margin-top:18px">
           <h3>زملاؤك على ${esc(win.name)} (${arNum(mates.length)})</h3>
@@ -499,37 +541,100 @@ function renderTeller(msg, okMsg) {
         </div>` : ''}
         <div class="panel" style="margin-top:18px">
           <h3>باقي الشبابيك</h3>
-          <div class="others">${others.map((w) => { const sv = servingAt(w); const names = staffNames(w);
-            return `<div>${esc(w.name)}${sv.length ? sv.map((t) => `<b class="qno">${esc(t.q)}</b><span class="who-w">👤 ${esc(t.byName || t.by || '')}</span>`).join('') : `<b class="qno">—</b><span class="who-w">${names.length ? '👤 ' + esc(names.join('، ')) : 'لا يوجد موظف'}</span>`}<span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
+          <div class="others">${others.map((w) => { const sv = servingAt(w); const st = staffList(w);
+            return `<div>${esc(w.name)}${sv.length ? sv.map((t) => `<b class="qno">${esc(t.q)}</b><span class="who-w">👤 ${esc(t.byName || t.by || '')}</span>`).join('') : '<b class="qno">—</b>'}
+              ${st.filter((x) => x.brk).map((x) => `<span class="who-w brk">☕ ${esc(x.name)} في راحة</span>`).join('')}
+              ${!sv.length && !st.some((x) => x.brk) ? `<span class="who-w">${st.length ? '👤 ' + esc(st.map((x) => x.name).join('، ')) : 'لا يوجد موظف'}</span>` : ''}
+              <span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
         </div>
       </section>
       <section class="panel">
-        <h3>في انتظار الشباك ده (${arNum(list.length)})</h3>
+        <h3>قائمة الانتظار (${arNum(list.length)})</h3>
         ${mates.length ? '<p class="hint" style="margin-top:-4px">قائمة مشتركة بينك وبين زملائك على نفس الشباك؛ الرقم الذي ينادي عليه أحدكم يختفي من عند الباقين.</p>' : ''}
         ${list.length ? `<ul class="wl">${list.map((t) => `
           <li><span class="qno">${esc(t.q)}</span>
-            <div class="info">${esc(t.svcName)}<small>${t.from ? `<span class="from">محوّل من ${esc(t.from)}</span> · ` : ''}وصل ${ago(now - t.in)}</small></div>
-            <button class="btn ghost small" data-call="${esc(t.code)}" ${cur ? 'disabled' : ''}>نداء</button></li>`).join('')}</ul>`
+            <div class="info">${esc(t.svcName)}<small>${t.slot ? 'موعده ' + slotAr(t.slot) + ' · ' : ''}${t.from ? `<span class="from">محوّل من ${esc(t.from)}</span> · ` : ''}${t.pulled ? '<span class="from">مسحوب للشباك</span> · ' : ''}وصل ${ago(now - t.in)}</small></div>
+            <button class="btn ghost small" data-call="${esc(t.code)}" ${cur || brk ? 'disabled' : ''}>نداء</button></li>`).join('')}</ul>`
           : '<div class="empty-note">لا يوجد منتظرون لهذا الشباك حالياً.</div>'}
       </section>
     </div>`;
   document.getElementById('chg').onclick = () => { S.windowId = ''; keepPrefs(); renderTeller(); };
-  const act = (id, action, extra, done) => {
-    const b = document.getElementById(id);
-    if (b) b.onclick = () => run(b, action, extra, done);
-  };
-  act('call', 'tellerCall', {});
-  act('recall', 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة');
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => fn(b); };
+  on('recall', (b) => run(b, 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة'));
   recallCooldown(cur);
-  act('done', 'tellerFinish', { result: 'done' });
-  act('noshow', 'tellerFinish', { result: 'noshow' });
-  const xfer = document.getElementById('xfer');
-  if (xfer) xfer.onclick = () => {
+  on('next', (b) => run(b, 'tellerNext', {}, cur ? 'تم إنهاء ' + cur.q + (list.length ? ' ونداء الرقم التالي' : '') : ''));
+  on('hold', () => { setHold(win, !hold); renderTeller('', !hold ? 'تم إيقاف النداء التلقائي حتى تضغط «انتظار» مرة أخرى' : 'تم تشغيل النداء التلقائي'); });
+  on('brk', (b) => run(b, 'tellerBreak', { on: !brk }, !brk ? 'بدأت الراحة' : 'انتهت الراحة'));
+  on('brk2', (b) => run(b, 'tellerBreak', { on: true }, 'بدأت الراحة'));
+  on('pull', (b) => run(b, 'tellerPull', {}, 'تمت إضافة عملاء إلى قائمة انتظارك'));
+  on('noshow', (b) => run(b, 'tellerFinish', { result: 'noshow' }));
+  on('xfer', (b) => {
     const to = document.getElementById('xferTo').value;
     if (!to) return renderTeller('يرجى اختيار الشباك المراد التحويل إليه');
-    run(xfer, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
-  };
+    run(b, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
+  });
   main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => run(b, 'tellerCall', { code: b.dataset.call }));
+  startTellerTick(win);
+}
+
+// ---------- الراحة والانتظار والنداء التلقائي ----------
+const myBreak = (w) => (((Q.staff || {})[w.id] || {})[me()] || {}).brk || 0;
+function staffList(w) {
+  const x = (Q.staff || {})[w.id] || {};
+  if (x.by) return [{ name: x.name }];
+  return Object.values(x).sort((a, b) => b.at - a.at);
+}
+const holdKey = (w) => 'cb-hold-' + w.id + '-' + me();
+const isHold = (w) => { try { return localStorage.getItem(holdKey(w)) === '1'; } catch (_) { return false; } };
+const setHold = (w, v) => { try { v ? localStorage.setItem(holdKey(w), '1') : localStorage.removeItem(holdKey(w)); } catch (_) {} };
+const SERVICE_MIN = 15;     // وقت خدمة العميل
+const AUTO_GRACE_SEC = 20;  // لو الموظف مشغول، بنستنى 20 ثانية علشان زميل فاضي ياخده الأول
+const autoDone = {};
+let tTimer = null, autoBusy = false;
+const mmss = (sec) => { sec = Math.max(0, Math.floor(sec)); return arNum(Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')); };
+function startTellerTick(win) {
+  clearInterval(tTimer);
+  const tick = () => {
+    if (!S || S.tab !== 'teller' || !document.getElementById('autoLine')) return clearInterval(tTimer);
+    const now = Date.now() - (Q.skew || 0);
+    const tc = document.getElementById('tmCur');
+    if (tc) {
+      const left = SERVICE_MIN * 60 - (now - Number(tc.dataset.at)) / 1000;
+      tc.textContent = left >= 0 ? 'باقي ' + mmss(left) : 'متجاوز ' + mmss(-left);
+      tc.classList.toggle('red', left < 0);
+    }
+    const tn = document.getElementById('tmNext');
+    if (tn) {
+      const left = (Number(tn.dataset.at) - now) / 1000;
+      tn.textContent = left > 0 ? 'موعده بعد ' + mmss(left) : 'حان موعده منذ ' + mmss(-left);
+      tn.classList.toggle('red', left <= 0);
+    }
+    const tb = document.getElementById('tmBrk');
+    if (tb) tb.textContent = mmss((now - Number(tb.dataset.at)) / 1000);
+    autoCall(win, now);
+  };
+  tick();
+  tTimer = setInterval(tick, 1000);
+}
+// النداء التلقائي: لما ميعاد العميل القادم ييجي، السيستم بيضغط «التالي» لوحده
+// (بيقفل الحالي «تم» وينادي القادم). «انتظار» أو «راحة» بيوقفوه.
+function autoCall(win, now) {
+  const line = document.getElementById('autoLine');
+  const cur = Q.tickets.find((t) => t.st === 'serving' && t.win === win.id && t.by === me());
+  const next = visible(win)[0];
+  if (myBreak(win)) { line.textContent = ''; return; }
+  if (isHold(win)) { line.innerHTML = '⏸ النداء التلقائي متوقف (انتظار)'; return; }
+  if (!next || !next.slotAt) { line.textContent = 'النداء التلقائي يعمل'; return; }
+  const due = next.slotAt + (cur ? AUTO_GRACE_SEC * 1000 : 0);
+  line.textContent = now < due ? 'النداء التلقائي: سينادي ' + next.q + ' عند موعده' + (cur ? ' (وينهي العميل الحالي)' : '') : 'جاري النداء التلقائي لـ ' + next.q;
+  if (now < due || autoBusy || autoDone[next.code]) return;
+  autoDone[next.code] = 1;
+  autoBusy = true;
+  api('tellerNext', { cityId: S.cityId, windowId: S.windowId, auto: true, code: next.code })
+    .then(() => api('queue', { cityId: S.cityId }))
+    .then((r) => { Q = r; Q.skew = Date.now() - r.now; keepQueue(); renderTeller('', 'نداء تلقائي: ' + next.q); })
+    .catch((e) => renderTeller(e.message))
+    .finally(() => { autoBusy = false; });
 }
 
 // زرار إعادة النداء بيتقفل 15 ثانية بعد كل نداء، وعليه العد التنازلي
@@ -542,8 +647,8 @@ function recallCooldown(cur) {
   const tick = () => {
     const left = Math.ceil(RECALL_SEC - (Date.now() - (Q.skew || 0) - (cur.lastCall || cur.at || 0)) / 1000);
     if (!document.body.contains(btn)) return clearInterval(cdTimer);
-    if (left > 0) { btn.disabled = true; btn.textContent = 'إعادة النداء بعد ' + arNum(left) + ' ث'; }
-    else { btn.disabled = false; btn.textContent = 'إعادة النداء'; clearInterval(cdTimer); }
+    if (left > 0) { btn.disabled = true; btn.textContent = 'نداء (' + arNum(left) + ')'; }
+    else { btn.disabled = false; btn.textContent = 'نداء'; clearInterval(cdTimer); }
   };
   tick();
   cdTimer = setInterval(tick, 500);
@@ -568,7 +673,7 @@ const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', ci
 // زمن الخدمة: من "نداء الرقم التالي" لحد "تم". الفاصل: من "تم" لحد النداء اللي بعده لنفس الموظف
 const cairoToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
 const dur = (s) => (s === null || s === undefined || isNaN(s) ? '—' : arNum(Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0')));
-const RESULT_AR = { attended: 'تمت الخدمة', noshow: 'لم يحضر', transfer: 'تحويل' };
+const RESULT_AR = { attended: 'تمت الخدمة', noshow: 'لم يحضر', transfer: 'تحويل', break: 'راحة' };
 let REP = null;
 
 function reportPanel() {
@@ -576,7 +681,7 @@ function reportPanel() {
   return `
     <section class="panel" style="margin-top:18px" id="repP">
       <h2>تقرير موظفي الشبابيك · ${esc(cityName())}</h2>
-      <p class="hint">زمن الخدمة من الضغط على «نداء الرقم التالي» حتى الضغط على «تم». والفاصل من الضغط على «تم» حتى نداء الرقم التالي لنفس الموظف (الفاصل الأكبر من ساعة يُعتبر استراحة ولا يدخل في المتوسط). الأزمنة بالدقيقة:الثانية.</p>
+      <p class="hint">زمن الخدمة من نداء العميل حتى إنهائه («التالي»). والفاصل من إنهاء العميل (أو نهاية الراحة) حتى نداء العميل التالي لنفس الموظف (الفاصل الأكبر من ساعة لا يدخل في المتوسط). والراحة من الضغط على «راحة» حتى إنهائها. الأزمنة بالدقيقة:الثانية.</p>
       <form class="row" id="repF" style="align-items:flex-end">
         <div><label for="rFrom">من</label><input type="date" id="rFrom" value="${d}" max="${d}"></div>
         <div><label for="rTo">إلى</label><input type="date" id="rTo" value="${d}" max="${d}"></div>
@@ -604,25 +709,26 @@ function renderReport() {
   const out = document.getElementById('repOut');
   document.getElementById('repCsv').disabled = !REP.summary.length;
   if (!REP.summary.length) { out.innerHTML = '<div class="empty-note">لا توجد بيانات للشبابيك في هذه الفترة.</div>'; return; }
-  const tot = REP.summary.reduce((a, r) => ({ served: a.served + r.served, noshow: a.noshow + r.noshow, transfer: a.transfer + r.transfer }), { served: 0, noshow: 0, transfer: 0 });
+  const tot = REP.summary.reduce((a, r) => ({ served: a.served + r.served, noshow: a.noshow + r.noshow, transfer: a.transfer + r.transfer, breaks: a.breaks + (r.breaks || 0) }), { served: 0, noshow: 0, transfer: 0, breaks: 0 });
   out.innerHTML = `
     <div class="stats">
       <div><b>${arNum(REP.summary.length)}</b><span>موظف</span></div>
       <div><b>${arNum(tot.served)}</b><span>تمت خدمتهم</span></div>
       <div><b>${arNum(tot.noshow)}</b><span>لم يحضر</span></div>
       <div><b>${arNum(tot.transfer)}</b><span>تحويل</span></div>
+      <div><b>${arNum(tot.breaks)}</b><span>مرات راحة</span></div>
     </div>
     <div class="scroll"><table class="tbl"><thead><tr>
       <th>الموظف</th><th>الشبابيك</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th>
-      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th>
+      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th><th>مرات الراحة</th><th>إجمالي الراحة</th>
     </tr></thead><tbody>
     ${REP.summary.map((r) => `<tr>
       <td><b>${esc(r.displayName)}</b><br><small class="hint"><bdi>${esc(r.username)}</bdi></small></td>
       <td>${esc(r.windows)}</td><td>${arNum(r.served)}</td><td>${arNum(r.noshow)}</td><td>${arNum(r.transfer)}</td>
       <td><b>${dur(r.avgService)}</b></td><td>${dur(r.minService)}</td><td>${dur(r.maxService)}</td>
-      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td></tr>`).join('')}
+      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td><td>${arNum(r.breaks || 0)}</td><td>${dur(r.breakSec || 0)}</td></tr>`).join('')}
     </tbody></table></div>
-    <details style="margin-top:12px"><summary>تفاصيل كل رقم (${arNum(REP.details.length)})</summary>
+    <details style="margin-top:12px"><summary>التفاصيل: كل رقم وكل راحة (${arNum(REP.details.length)})</summary>
       <div class="scroll"><table class="tbl"><thead><tr><th>اليوم</th><th>الموظف</th><th>الشباك</th><th>الكود</th><th>الخدمة</th><th>النداء</th><th>الانتهاء</th><th>النتيجة</th><th>المدة</th></tr></thead><tbody>
       ${REP.details.map((d) => `<tr><td>${esc(d.date)}</td><td>${esc(d.displayName)}</td><td>${esc(d.windowName)}</td><td><bdi dir="ltr">${esc(d.code)}</bdi></td><td>${esc(d.serviceName)}</td>
         <td>${esc((d.calledAt || '').slice(11))}</td><td>${esc((d.endedAt || '').slice(11))}</td><td>${esc(RESULT_AR[d.result] || d.result)}</td><td>${dur(d.seconds)}</td></tr>`).join('')}
@@ -637,8 +743,8 @@ function downloadReport() {
   const lines = [
     ['تقرير موظفي الشبابيك', REP.cityName, 'من ' + REP.from, 'إلى ' + REP.to],
     [],
-    ['الموظف', 'اسم المستخدم', 'الشبابيك', 'تمت الخدمة', 'لم يحضر', 'تحويل', 'متوسط زمن الخدمة (د:ث)', 'أقل', 'أكبر', 'متوسط الفاصل بين تم والنداء التالي (د:ث)', 'إجمالي وقت الخدمة (د:ث)'],
-    ...REP.summary.map((r) => [r.displayName, r.username, r.windows, r.served, r.noshow, r.transfer, mmss(r.avgService), mmss(r.minService), mmss(r.maxService), mmss(r.avgGap), mmss(r.busy)]),
+    ['الموظف', 'اسم المستخدم', 'الشبابيك', 'تمت الخدمة', 'لم يحضر', 'تحويل', 'متوسط زمن الخدمة (د:ث)', 'أقل', 'أكبر', 'متوسط الفاصل بين تم والنداء التالي (د:ث)', 'إجمالي وقت الخدمة (د:ث)', 'مرات الراحة', 'إجمالي الراحة (د:ث)'],
+    ...REP.summary.map((r) => [r.displayName, r.username, r.windows, r.served, r.noshow, r.transfer, mmss(r.avgService), mmss(r.minService), mmss(r.maxService), mmss(r.avgGap), mmss(r.busy), r.breaks || 0, mmss(r.breakSec || 0)]),
     [],
     ['اليوم', 'الموظف', 'الشباك', 'الكود', 'الخدمة', 'وقت النداء', 'وقت الانتهاء', 'النتيجة', 'المدة (ثانية)'],
     ...REP.details.map((d) => [d.date, d.displayName, d.windowName, d.code, d.serviceName, d.calledAt, d.endedAt, RESULT_AR[d.result] || d.result, d.seconds ?? '']),
