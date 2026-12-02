@@ -154,6 +154,7 @@
   .tstat .tm { display: block; font-size: 14px; font-weight: 700; color: var(--green, #2E6B1F); font-variant-numeric: tabular-nums; }
   .tstat .tm.red { color: var(--danger); }
   .now .qno.big { display: block; }
+  .now.empty .tstat .qno { color: var(--ink); }
   .tbtns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
   .tb { border: 0; border-radius: 14px; padding: 16px 6px; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; color: #fff; }
   .tb:disabled { opacity: .4; cursor: not-allowed; }
@@ -163,6 +164,9 @@
   .tb.next { background: var(--brand); }
   .tb.brk { background: #2E7D32; }
   .tb.brk.on { background: var(--danger); }
+  .auto .grace { display: inline-block; background: #FFF4DD; color: #6B4A00; border: 1.5px solid #E9A23B; border-radius: 10px; padding: 6px 12px; font-size: 15px; }
+  .auto .grace b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .xfer .btn.green { flex: none; }
   .auto { margin-top: 8px; font-size: 13px; color: var(--ink-2); min-height: 18px; }
   .brkbox, .emptybox { margin-top: 14px; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
   .brkbox { background: var(--danger-soft); color: var(--danger); font-size: 18px; }
@@ -535,6 +539,7 @@ function renderTeller(msg, okMsg) {
           <div class="auto" id="autoLine"></div>
           ${cur ? `<div class="xfer">
               <select id="xferTo" aria-label="تحويل لشباك"><option value="">تحويل لشباك تاني</option>${others.map((w) => `<option value="${esc(w.id)}" ${w.id === kept ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
+              <button class="btn green" id="done">تم</button>
               <button class="btn ghost" id="xfer">تحويل</button>
               <button class="btn red" id="noshow">لم يحضر</button>
             </div>` : ''}
@@ -568,18 +573,20 @@ function renderTeller(msg, okMsg) {
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => fn(b); };
   on('recall', (b) => run(b, 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة'));
   recallCooldown(cur);
-  on('next', (b) => run(b, 'tellerNext', {}, cur ? 'تم إنهاء ' + cur.q + (list.length ? ' ونداء الرقم التالي' : '') : ''));
-  on('hold', () => { setHold(win, !hold); renderTeller('', !hold ? 'تم إيقاف النداء التلقائي حتى تضغط «انتظار» مرة أخرى' : 'تم تشغيل النداء التلقائي'); });
-  on('brk', (b) => run(b, 'tellerBreak', { on: !brk }, !brk ? 'بدأت الراحة' : 'انتهت الراحة'));
-  on('brk2', (b) => run(b, 'tellerBreak', { on: true }, 'بدأت الراحة'));
+  on('next', (b) => (grace = null, run(b, 'tellerNext', {}, cur ? 'تم إنهاء ' + cur.q + (list.length ? ' ونداء الرقم التالي' : '') : '')));
+  on('hold', () => { if (!hold) grace = null; setHold(win, !hold); renderTeller('', !hold ? 'تم إيقاف النداء التلقائي حتى تضغط «انتظار» مرة أخرى' : 'تم تشغيل النداء التلقائي'); });
+  on('brk', (b) => (grace = null, run(b, 'tellerBreak', { on: !brk }, !brk ? 'بدأت الراحة' : 'انتهت الراحة')));
+  on('brk2', (b) => (grace = null, run(b, 'tellerBreak', { on: true }, 'بدأت الراحة')));
   on('pull', (b) => run(b, 'tellerPull', {}, 'تمت إضافة عملاء إلى قائمة انتظارك'));
-  on('noshow', (b) => run(b, 'tellerFinish', { result: 'noshow' }));
+  // «تم» و«لم يحضر»: بعدهم الموظف عنده 10 ثواني (يختار راحة أو انتظار مثلاً)، وبعدها «التالي» تلقائي
+  on('done', (b) => run(b, 'tellerFinish', { result: 'done' }, 'تم إنهاء ' + cur.q).then((ok) => ok && startGrace(win)));
+  on('noshow', (b) => run(b, 'tellerFinish', { result: 'noshow' }).then((ok) => ok && startGrace(win)));
   on('xfer', (b) => {
     const to = document.getElementById('xferTo').value;
     if (!to) return renderTeller('يرجى اختيار الشباك المراد التحويل إليه');
     run(b, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
   });
-  main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => run(b, 'tellerCall', { code: b.dataset.call }));
+  main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => { grace = null; run(b, 'tellerCall', { code: b.dataset.call }); });
   startTellerTick(win);
 }
 
@@ -624,12 +631,29 @@ function startTellerTick(win) {
 }
 // النداء التلقائي: لما ميعاد العميل القادم ييجي، السيستم بيضغط «التالي» لوحده
 // (بيقفل الحالي «تم» وينادي القادم). «انتظار» أو «راحة» بيوقفوه.
+const GRACE_SEC = 10;
+let grace = null; // { win, until } مهلة الـ 10 ثواني بعد «تم» / «لم يحضر»
+function startGrace(win) { grace = { win: win.id, until: Date.now() + GRACE_SEC * 1000 }; }
 function autoCall(win, now) {
   const line = document.getElementById('autoLine');
   const cur = Q.tickets.find((t) => t.st === 'serving' && t.win === win.id && t.by === me());
   const next = visible(win)[0];
-  if (myBreak(win)) { line.textContent = ''; return; }
-  if (isHold(win)) { line.innerHTML = '⏸ النداء التلقائي متوقف (انتظار)'; return; }
+  if (myBreak(win)) { grace = null; line.textContent = ''; return; }
+  if (isHold(win)) { grace = null; line.innerHTML = '⏸ النداء التلقائي متوقف (انتظار)'; return; }
+  if (grace && (grace.win !== win.id || cur || !next)) grace = null;
+  if (grace) {
+    const left = Math.ceil((grace.until - Date.now()) / 1000);
+    line.innerHTML = `<span class="grace">⏱ نداء ${esc(next.q)} تلقائياً بعد <b>${arNum(Math.max(0, left))}</b> ث · اضغط «راحة» أو «انتظار» للإيقاف</span>`;
+    if (left > 0 || autoBusy) return;
+    grace = null;
+    autoBusy = true;
+    api('tellerNext', { cityId: S.cityId, windowId: S.windowId })
+      .then(() => api('queue', { cityId: S.cityId }))
+      .then((r) => { Q = r; Q.skew = Date.now() - r.now; keepQueue(); renderTeller('', 'نداء تلقائي: ' + next.q); })
+      .catch((e) => renderTeller(e.message))
+      .finally(() => { autoBusy = false; });
+    return;
+  }
   if (!next || !next.slotAt) { line.textContent = 'النداء التلقائي يعمل'; return; }
   const due = next.slotAt + (cur ? AUTO_GRACE_SEC * 1000 : 0);
   line.textContent = now < due ? 'النداء التلقائي: سينادي ' + next.q + ' عند موعده' + (cur ? ' (وينهي العميل الحالي)' : '') : 'جاري النداء التلقائي لـ ' + next.q;
@@ -661,14 +685,15 @@ function recallCooldown(cur) {
 }
 
 async function run(btn, action, extra, okMsg) {
-  if (action === 'tellerFinish' && extra.result === 'noshow' && !confirm('متأكد إن المواطن محضرش؟ الرقم هيخرج من الطابور.')) return;
+  if (action === 'tellerFinish' && extra.result === 'noshow' && !confirm('متأكد إن المواطن محضرش؟ الرقم هيخرج من الطابور.')) return false;
   busy(btn);
   try {
     await api(action, Object.assign({ cityId: S.cityId, windowId: S.windowId }, extra));
     const r = await api('queue', { cityId: S.cityId });
     Q = r; Q.skew = Date.now() - r.now; keepQueue();
     renderTeller('', okMsg);
-  } catch (e) { idle(btn); renderTeller(e.message); }
+    return true;
+  } catch (e) { idle(btn); renderTeller(e.message); return false; }
 }
 
 // ---------- إدارة المدينة ----------
