@@ -320,25 +320,54 @@ function openVoicePicker() {
   box.querySelector('#vok').onclick = () => { try { localStorage.setItem('cb-voice', sel.value); } catch (_) {} pickVoice(); showVoice(); box.remove(); };
   box.querySelector('#vno').onclick = () => box.remove();
 }
+// النطق كان أحياناً بيسكت والجرس بس اللي بيشتغل. أسبابه المعروفة في Chrome/Edge:
+//  - محرك النطق بيعلق بعد فترة سكون (speaking = true على طول) أو بيتعمله pause لوحده
+//  - صوت سلمى Online بيحتاج نت، وأحياناً مبيبدأش ومبيرجعش خطأ
+//  - كائن الصوت بيتغير لما قايمة الأصوات تتحدث، فالقديم بيسكت
+//  - الـ utterance بيتمسح من الذاكرة قبل ما يخلص فمبيكملش
+// الحل: نفك أي تعليق قبل كل جملة، ناخد الصوت من القايمة الحالية بالاسم، ونتأكد إن الجملة بدأت فعلاً
+// خلال 3 ثواني؛ لو مبدأتش نعيدها بنفس الصوت، وبعدين بالصوت المحلي.
+const liveUtt = new Set(); // مرجع للجمل علشان متتمسحش من الذاكرة
+const freshVoice = (v) => (v && speechSynthesis.getVoices().find((x) => x.name === v.name)) || v;
+function unstick() {
+  try {
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    speechSynthesis.resume();
+  } catch (_) {}
+}
 function speakWith(text, voice) {
   return new Promise((done) => {
+    unstick();
     const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice; u.lang = voice.lang || 'ar-EG'; u.rate = .9;
-    let ended = false;
-    const fin = (ok) => { if (!ended) { ended = true; done(ok); } };
+    voice = freshVoice(voice);
+    u.voice = voice; u.lang = (voice && voice.lang) || 'ar-EG'; u.rate = .9;
+    liveUtt.add(u);
+    let started = false, ended = false;
+    const fin = (ok) => { if (ended) return; ended = true; clearTimeout(t1); clearTimeout(t2); liveUtt.delete(u); done(ok); };
+    u.onstart = () => { started = true; };
     u.onend = () => fin(true);
-    u.onerror = () => fin(false);
-    speechSynthesis.speak(u);
-    setTimeout(() => fin(true), 8000);
+    u.onerror = (e) => { console.warn('speech error', e && e.error); fin(false); };
+    // لو مبدأش خلال 3 ثواني يبقى علق
+    const t1 = setTimeout(() => { if (!started) { try { speechSynthesis.cancel(); } catch (_) {} fin(false); } }, 3000);
+    // جملة بدأت ومخلصتش في 12 ثانية: نعتبرها خلصت علشان الطابور يكمل
+    const t2 = setTimeout(() => fin(started), 12000);
+    try { speechSynthesis.speak(u); } catch (_) { fin(false); }
   });
 }
+let speechFails = 0, useBackupUntil = 0;
 async function speak(text) {
   // من غير صوت عربي المتصفح بيقرا بالإنجليزي، فالأفضل نكتفي بالجرس
   if (!('speechSynthesis' in window) || !arVoice) return;
-  const ok = await speakWith(text, arVoice);
-  // سلمى Online وقعت (غالباً النت): نعيد الجملة بالصوت المحلي
-  if (!ok && backupVoice && backupVoice !== arVoice) await speakWith(text, backupVoice);
+  const hasBackup = backupVoice && backupVoice.name !== arVoice.name;
+  // لو سلمى وقعت قريب، نكمّل بالصوت المحلي 5 دقايق بدل ما نستنى 6 ثواني في كل جملة
+  if (hasBackup && Date.now() < useBackupUntil) { if (await speakWith(text, backupVoice)) return; }
+  let ok = await speakWith(text, arVoice);
+  if (!ok) ok = await speakWith(text, arVoice);                                   // محاولة تانية بنفس الصوت
+  if (!ok && hasBackup) { ok = await speakWith(text, backupVoice); if (ok) useBackupUntil = Date.now() + 5 * 60000; } // الصوت المحلي
+  if (!ok) { speechFails++; console.warn('speech failed', text); }
 }
+// كل دقيقة وإحنا ساكتين: نتأكد إن محرك النطق مش متوقف
+setInterval(() => { if (!announcing && 'speechSynthesis' in window) { try { speechSynthesis.resume(); } catch (_) {} } }, 60000);
 const announceQ = [];
 let announcing = false;
 async function announce(r) {
