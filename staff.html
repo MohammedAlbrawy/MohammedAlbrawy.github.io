@@ -164,6 +164,8 @@
   .wcount { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
   .wcount b { display: inline-block; background: var(--gold-soft); color: var(--ink); border-radius: 99px; min-width: 26px; padding: 0 7px; text-align: center; font-size: 14px; font-variant-numeric: tabular-nums; }
   .others .wcount { margin-top: 4px; }
+  .others .qno + .who-w { margin-bottom: 4px; }
+  .mates .qno { font-size: 22px; }
   .others .who-w { display: block; font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .others { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 
@@ -428,8 +430,15 @@ async function pollQueue() {
   if (S && S.tab === 'teller') pollTimer = setTimeout(pollQueue, document.hidden ? POLL_MS * 3 : POLL_MS);
 }
 
-// اسم الموظف اللي شغال على الشباك (آخر واحد نادى أو خلّص عليه النهارده)
-const staffOf = (w) => ((Q.staff || {})[w.id] || {}).name || '';
+// أكتر من موظف ممكن يشتغلوا على نفس الشباك: كل واحد بيخدم رقم لوحده
+const me = () => S.user.username;
+const servingAt = (w) => Q.tickets.filter((t) => t.st === 'serving' && t.win === w.id).sort((a, b) => (b.lastCall || b.at || 0) - (a.lastCall || a.at || 0));
+// أسماء الموظفين اللي اشتغلوا على الشباك النهارده (القديم كان موظف واحد { by, name })
+function staffNames(w) {
+  const x = (Q.staff || {})[w.id] || {};
+  if (x.by) return [x.name];
+  return Object.values(x).sort((a, b) => b.at - a.at).map((v) => v.name);
+}
 function myWindow() { return Q && Q.windows.find((w) => w.id === S.windowId && w.active); }
 function visible(win) {
   return Q.tickets.filter((t) => t.st === 'waiting' && (t.win ? t.win === win.id : (!win.serviceIds.length || win.serviceIds.includes(t.svc))));
@@ -446,12 +455,13 @@ function renderTeller(msg, okMsg) {
       <section class="panel" style="max-width:520px;margin:0 auto">
         <h2>اختار الشباك اللي هتشتغل عليه</h2>
         <p class="hint">${esc(cityName())}</p>
-        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${staffOf(w) ? 'الموظف: ' + esc(staffOf(w)) + (Q.serving[w.id] ? ' · يخدم حالياً' : '') : 'متاح'}</small></div><span class="wcount" title="في الانتظار">في الانتظار <b>${arNum(visible(w).length)}</b></span><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
+        <ul class="wl">${wins.map((w) => `<li><div class="info"><b>${esc(w.name)}</b><small>${staffNames(w).length ? 'الموظفين: ' + esc(staffNames(w).join('، ')) + (servingAt(w).length ? ' · يخدم ' + arNum(servingAt(w).length) + ' حالياً' : '') : 'متاح'}</small></div><span class="wcount" title="في الانتظار">في الانتظار <b>${arNum(visible(w).length)}</b></span><button class="btn small" data-w="${esc(w.id)}">اختيار</button></li>`).join('')}</ul>
       </section>`;
     main.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { S.windowId = b.dataset.w; keepPrefs(); renderTeller(); });
     return;
   }
-  const cur = Q.tickets.find((t) => t.code === Q.serving[win.id]);
+  const cur = Q.tickets.find((t) => t.st === 'serving' && t.win === win.id && t.by === me());
+  const mates = servingAt(win).filter((t) => t !== cur);
   const list = visible(win);
   const now = Date.now() - (Q.skew || 0);
   const others = wins.filter((w) => w.id !== win.id);
@@ -481,13 +491,21 @@ function renderTeller(msg, okMsg) {
             <button class="btn red wide" id="noshow" style="margin-top:10px">لم يحضر</button>`
           : `<button class="btn wide" id="call" style="margin-top:16px;padding:18px;font-size:19px" ${list.length ? '' : 'disabled'}>نداء الرقم التالي${list.length ? ' · ' + esc(list[0].q) : ''}</button>`}
         </div>
+        ${mates.length ? `<div class="panel mates" style="margin-top:18px">
+          <h3>زملاؤك على ${esc(win.name)} (${arNum(mates.length)})</h3>
+          <ul class="wl">${mates.map((t) => `
+            <li><span class="qno">${esc(t.q)}</span>
+              <div class="info">${esc(t.svcName)}<small>👤 ${esc(t.byName || t.by || '')} · اتنادى ${ago(now - (t.at || now))}${(t.calls || 1) > 1 ? ' · ' + arNum(t.calls) + ' مرات نداء' : ''}</small></div></li>`).join('')}</ul>
+        </div>` : ''}
         <div class="panel" style="margin-top:18px">
           <h3>باقي الشبابيك</h3>
-          <div class="others">${others.map((w) => { const t = Q.tickets.find((x) => x.code === Q.serving[w.id]); return `<div>${esc(w.name)}<b class="qno">${t ? esc(t.q) : '—'}</b><span class="who-w">${staffOf(w) ? '👤 ' + esc(staffOf(w)) : 'لا يوجد موظف'}</span><span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
+          <div class="others">${others.map((w) => { const sv = servingAt(w); const names = staffNames(w);
+            return `<div>${esc(w.name)}${sv.length ? sv.map((t) => `<b class="qno">${esc(t.q)}</b><span class="who-w">👤 ${esc(t.byName || t.by || '')}</span>`).join('') : `<b class="qno">—</b><span class="who-w">${names.length ? '👤 ' + esc(names.join('، ')) : 'لا يوجد موظف'}</span>`}<span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
         </div>
       </section>
       <section class="panel">
         <h3>في انتظار الشباك ده (${arNum(list.length)})</h3>
+        ${mates.length ? '<p class="hint" style="margin-top:-4px">قائمة مشتركة بينك وبين زملائك على نفس الشباك؛ الرقم الذي ينادي عليه أحدكم يختفي من عند الباقين.</p>' : ''}
         ${list.length ? `<ul class="wl">${list.map((t) => `
           <li><span class="qno">${esc(t.q)}</span>
             <div class="info">${esc(t.svcName)}<small>${t.from ? `<span class="from">محوّل من ${esc(t.from)}</span> · ` : ''}وصل ${ago(now - t.in)}</small></div>
