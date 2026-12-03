@@ -128,6 +128,24 @@
 
   /* ===== الفورم ===== */
   .field { margin-bottom: 14px; }
+  .field textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; font-size: 16px; resize: vertical; }
+  .rq { margin: 14px 0; }
+  .rq > label { display: block; font-weight: 500; margin-bottom: 6px; }
+  .rq .req { color: #B3261E; }
+  .stars { display: flex; gap: 6px; }
+  .stars button { font-size: 38px; line-height: 1; color: #D9D3C4; background: none; border: 0; cursor: pointer; padding: 0 2px; }
+  .stars button.on { color: var(--gold); }
+  .yn { display: flex; gap: 10px; }
+  .yn button { flex: 1; padding: 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; font-size: 16px; cursor: pointer; }
+  .yn button[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
+  .rate-ask { background: var(--gold-soft, #FBF3DF); border: 1.5px solid var(--gold); border-radius: 16px; padding: 14px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 8px; }
+  .row-rate { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font: inherit; cursor: pointer; text-align: right; }
+  .row-rate small { display: block; color: var(--ink-2); font-size: 13px; }
+  .row-rate .go { color: var(--brand); font-weight: 700; white-space: nowrap; }
+  .rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .ok-note { background: #E6F2E1; color: #1E5A12; padding: 12px 14px; border-radius: 12px; }
+  .thanks { text-align: center; padding: 30px 0; }
+  .thanks .big { width: 72px; height: 72px; border-radius: 50%; background: var(--gold); color: #fff; font-size: 40px; display: grid; place-items: center; margin: 0 auto 12px; }
   .field label { display: block; font-weight: 500; margin-bottom: 6px; font-size: 15.5px; }
   .field input { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-size: 17px; }
   .field input:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 3px var(--brand-soft); }
@@ -367,6 +385,7 @@ function route() {
   const [path, arg] = location.hash.replace(/^#\/?/, '').split('/');
   if (path === 'cat' && SHOW_CATEGORIES) { setTab('home'); return requireLogin('#/cat/' + arg) && showCategory(arg); }
   if (path === 'book') { setTab('home'); return startBooking(); }
+  if (path === 'rate') { setTab('mine'); return showRate(decodeURIComponent(arg || '')); }
   if (path === 'mine') { setTab('mine'); return session ? loadMine() : showNid('mine'); }
   if (path === 'delete') { setTab('account'); return requireLogin('#/delete') && showDeleteAccount(); }
   if (path === 'account') { setTab('account'); return session ? showAccount() : showLogin(); }
@@ -394,6 +413,7 @@ function showHome() {
       <span class="ic">${ICONS.calendar}</span>
       <span>حجز موعد بجهاز مدينة</span>
     </button>
+    <button class="btn quiet" id="rate" style="margin-top:14px">⭐ قيّم خدمة حصلت عليها</button>
     ${SHOW_CATEGORIES ? `
     <h3>خدمات الهيئة</h3>
     ${session ? '' : `<div class="signin-note"><span>برجاء تسجيل الدخول لتصفح الخدمات المقدمة</span><button class="link" id="signin">دخول</button></div>`}
@@ -406,6 +426,7 @@ function showHome() {
         </button></li>`).join('')}
     </ul>` : ''}`;
   document.getElementById('book').onclick = () => go('#/book');
+  document.getElementById('rate').onclick = () => go('#/rate');
   document.getElementById('signin')?.addEventListener('click', () => go('#/login'));
   app.querySelectorAll('[data-cat]').forEach((b) => b.onclick = () => go('#/cat/' + b.dataset.cat));
 }
@@ -775,8 +796,12 @@ async function loadMine() {
   catch (e) { app.innerHTML = '<h2>حجوزاتي</h2>' + alertBox(e.message); }
 }
 
-function showMine({ bookings = [] } = {}, msg) {
+function showMine({ bookings = [], toRate = [] } = {}, msg) {
   app.innerHTML = `
+    ${toRate.length ? `<div class="rate-ask">
+      <b>⭐ شاركنا رأيك</b>
+      ${toRate.map((r) => `<button class="row-rate" data-rate="${esc(r.code)}"><span>${esc(r.serviceName)}<small>${esc(r.cityName)} · ${esc(fmtDay(r.date))}</small></span><span class="go">قيّم الخدمة</span></button>`).join('')}
+    </div>` : ''}
     <h2 tabindex="-1">حجوزاتي</h2>
     <p class="hint">الحجوزات اللي لسه موعدها مجاش. الحد الأقصى ٣ حجوزات قائمة في نفس الوقت.</p>
     ${alertBox(msg)}
@@ -790,6 +815,7 @@ function showMine({ bookings = [] } = {}, msg) {
   drawCodes(84);
   document.getElementById('new').onclick = () => go('#/book');
   app.querySelectorAll('.print').forEach((btn) => btn.onclick = () => printCard(btn.dataset.code));
+  app.querySelectorAll('[data-rate]').forEach((btn) => btn.onclick = () => go('#/rate/' + encodeURIComponent(btn.dataset.rate)));
   app.querySelectorAll('.cancel').forEach((btn) => btn.onclick = async () => {
     if (!confirm('هل أنت متأكد من إلغاء الحجز ' + btn.dataset.code + '؟ سيصبح المكان متاحاً لغيرك.')) return;
     busy(btn, 'جاري الإلغاء');
@@ -797,6 +823,82 @@ function showMine({ bookings = [] } = {}, msg) {
     catch (e) { idle(btn); showMine({ bookings }, e.message); }
   });
   focusTop();
+}
+
+// ---------- رأي العميل ----------
+// بيوصل هنا من QR التذكرة (#/rate/الكود) أو من «حجوزاتي» أو من الرئيسية.
+// المسجل دخول مش محتاج يكتب الرقم القومي.
+const RATE_Q = [['rating', 'تقييمك العام للخدمة'], ['qWait', 'وقت الانتظار'], ['qStaff', 'تعامل الموظف']];
+function stars(name, val) {
+  return `<div class="stars" role="radiogroup" data-name="${name}">${[1, 2, 3, 4, 5].map((n) =>
+    `<button type="button" role="radio" aria-checked="${val === n}" aria-label="${n} من 5" data-v="${n}" class="${val >= n ? 'on' : ''}">★</button>`).join('')}</div>`;
+}
+function showRate(code, msg) {
+  const R = state.rate = state.rate && state.rate.code === code ? state.rate : { code, vals: {}, info: null };
+  if (!R.info) {
+    app.innerHTML = `
+      ${backBtn('الرئيسية')}
+      <h2 tabindex="-1">تقييم الخدمة</h2>
+      <p class="hint">رأيك يساعدنا نحسّن الخدمة في مراكز الهيئة. التقييم متاح بعد انتهاء الخدمة في المركز ولمدة ٧ أيام.</p>
+      ${alertBox(msg)}
+      <div class="field"><label for="rcode">رقم الحجز</label><input class="ltr" id="rcode" autocomplete="off" value="${esc(code)}" placeholder="R10-A-261202-001"></div>
+      ${session ? '' : `<div class="field"><label for="nid">الرقم القومي اللي حجزت بيه</label><input class="ltr" id="nid" inputmode="numeric" autocomplete="off" maxlength="20" value="${esc(state.nid)}" style="font-size:20px;text-align:center"></div>`}
+      <button class="btn" id="next">متابعة</button>`;
+    document.getElementById('back').onclick = () => go('#/');
+    const first = code ? document.getElementById('nid') : document.getElementById('rcode');
+    first && first.focus();
+    const submit = async () => {
+      const c = document.getElementById('rcode').value.trim().toUpperCase();
+      if (!c) return showRate('', 'يرجى إدخال رقم الحجز');
+      if (!session) {
+        const nid = normalizeDigits(document.getElementById('nid').value);
+        state.nid = nid;
+        const err = nidError(nid);
+        if (err) return showRate(c, err);
+      }
+      const btn = document.getElementById('next'); busy(btn, 'جاري البحث');
+      try { const info = await api('feedbackCheck', Object.assign(who(), { code: c })); state.rate = { code: c, vals: {}, info }; showRate(c); }
+      catch (e) { showRate(c, e.message); }
+    };
+    document.getElementById('next').onclick = submit;
+    app.querySelectorAll('input').forEach((i) => i.onkeydown = (e) => { if (e.key === 'Enter') submit(); });
+    return focusTop();
+  }
+  const I = R.info;
+  if (!I.canRate) {
+    app.innerHTML = `${backBtn('الرئيسية')}<h2 tabindex="-1">تقييم الخدمة</h2>
+      <div class="rcard"><b>${esc(I.serviceName)}</b><p class="hint">${esc(I.cityName)} · ${esc(fmtDay(I.date))}</p></div>
+      <p class="${I.already ? 'ok-note' : 'alert'}">${esc(I.reason)}</p>`;
+    document.getElementById('back').onclick = () => { state.rate = null; go('#/'); };
+    return focusTop();
+  }
+  const V = R.vals;
+  app.innerHTML = `
+    ${backBtn('الرئيسية')}
+    <h2 tabindex="-1">تقييم الخدمة</h2>
+    <div class="rcard"><b>${esc(I.serviceName)}</b><p class="hint">${esc(I.cityName)} · ${esc(fmtDay(I.date))}${I.window ? ' · ' + esc(I.window) : ''}</p></div>
+    ${alertBox(msg)}
+    ${RATE_Q.map(([k, t]) => `<div class="rq"><label>${t}${k === 'rating' ? ' <span class="req">*</span>' : ''}</label>${stars(k, V[k] || 0)}</div>`).join('')}
+    <div class="rq"><label>هل تمت خدمتك بالكامل؟</label>
+      <div class="yn" data-name="qDone"><button type="button" data-v="yes" aria-pressed="${V.qDone === 'yes'}">نعم</button><button type="button" data-v="no" aria-pressed="${V.qDone === 'no'}">لا</button></div></div>
+    <div class="field"><label for="cm">ملاحظات أو اقتراحات (اختياري)</label><textarea id="cm" maxlength="500" rows="3">${esc(V.comment || '')}</textarea></div>
+    <button class="btn" id="send">إرسال التقييم</button>`;
+  document.getElementById('back').onclick = () => { state.rate = null; go('#/'); };
+  app.querySelectorAll('.stars button').forEach((b) => b.onclick = () => { V.comment = document.getElementById('cm').value; V[b.parentNode.dataset.name] = +b.dataset.v; showRate(code); });
+  app.querySelectorAll('.yn button').forEach((b) => b.onclick = () => { V.comment = document.getElementById('cm').value; V.qDone = b.dataset.v; showRate(code); });
+  document.getElementById('send').onclick = async () => {
+    V.comment = document.getElementById('cm').value;
+    if (!V.rating) return showRate(code, 'يرجى اختيار تقييمك العام للخدمة');
+    const btn = document.getElementById('send'); busy(btn, 'جاري الإرسال');
+    try {
+      await api('feedback', Object.assign(who(), { code: I.code }, V));
+      state.rate = null;
+      app.innerHTML = `<div class="thanks"><div class="big">✓</div><h2 tabindex="-1">شكراً لك</h2><p class="hint">تم تسجيل تقييمك، ورأيك يساعدنا على تحسين الخدمة.</p>
+        <button class="btn" id="home">الرئيسية</button></div>`;
+      document.getElementById('home').onclick = () => go('#/');
+      focusTop();
+    } catch (e) { showRate(code, e.message); }
+  };
 }
 
 // ---------- البداية ----------

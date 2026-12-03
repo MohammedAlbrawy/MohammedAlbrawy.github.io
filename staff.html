@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
   :root {
     --paper: #F3F2EC;
@@ -99,6 +100,8 @@
   .login h1 { text-align: center; font-size: 20px; margin: 0 0 18px; }
 
   /* ===== الاستقبال ===== */
+  .prt { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); margin: -4px 0 12px; }
+  .prt select { width: auto; padding: 4px 8px; font-size: 14px; }
   .rc-top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
   .rc-top h2 { flex: 1; min-width: 220px; }
   .rc-top input { max-width: 320px; }
@@ -363,12 +366,16 @@ function showReception() {
         <button class="btn ghost small" id="ref">تحديث</button>
       </div>
       <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
+      <div class="prt">🖨 <label class="check"><input type="checkbox" id="autoPrint" ${PR.auto ? 'checked' : ''}> طباعة تذكرة تلقائياً عند «حضر»</label>
+        <label>عرض الورق <select id="paper"><option value="80" ${PR.paper === '80' ? 'selected' : ''}>80 مم</option><option value="58" ${PR.paper === '58' ? 'selected' : ''}>58 مم</option></select></label></div>
       <div id="rmsg"></div>
       <div class="filters" id="rf"></div>
       <div id="today"><div class="empty-note"><span class="spinner"></span></div></div>
     </section>`;
   const q = document.getElementById('rq');
   q.oninput = () => { RC.q = q.value; renderToday(); };
+  document.getElementById('autoPrint').onchange = (e) => { PR.auto = e.target.checked; keepPR(); };
+  document.getElementById('paper').onchange = (e) => { PR.paper = e.target.value; keepPR(); };
   q.focus();
   document.getElementById('ref').onclick = () => loadToday(true);
   if (RC.list.length) renderToday();
@@ -390,7 +397,8 @@ async function loadToday(manual) {
 function renderToday() {
   const box = document.getElementById('today');
   if (!box) return;
-  document.getElementById('rmsg').innerHTML = alertBox(RC.msg) + alertBox(RC.ok, true);
+  document.getElementById('rmsg').innerHTML = alertBox(RC.msg) + alertBox(RC.ok, true)
+    + (RC.ok && RC.last ? `<button class="btn ghost small" id="lastPrint" style="margin:-4px 0 12px">🖨 طباعة تذكرة ${esc(RC.last.queueNo)}</button>` : '');
   const all = RC.list;
   document.getElementById('rf').innerHTML = FILTERS.map(([k, t]) =>
     `<button type="button" data-f="${k}" aria-pressed="${RC.filter === k}">${t} <b>${arNum(all.filter((b) => inFilter(b, k)).length)}</b></button>`).join('');
@@ -410,7 +418,8 @@ function renderToday() {
         const over = nm - toMin(b.slot);
         if (over > 0) warn = `<span class="warn">متأخر ${arNum(Math.floor(over))} د · يُلغى بعد ${arNum(Math.max(0, Math.ceil(RC.grace - over)))} د</span>`;
       }
-      const act = b.status === 'booked' ? `<button class="btn green small" data-in="${esc(b.code)}">حضر</button>` : '';
+      const act = b.status === 'booked' ? `<button class="btn green small" data-in="${esc(b.code)}">حضر</button>`
+        : b.status === 'waiting' ? `<button class="btn ghost small" data-pr="${esc(b.code)}" title="إعادة طباعة التذكرة">🖨 طباعة</button>` : '';
       return `<tr class="${b.status === 'booked' ? '' : 'dim'}">
         <td class="slot">${slotAr(b.slot)}</td>
         <td class="name">${esc(b.customerName || '—')}</td>
@@ -422,6 +431,90 @@ function renderToday() {
     }).join('')}</tbody></table></div>`
     : `<div class="empty-note">${all.length ? 'لا توجد حجوزات مطابقة.' : 'لا توجد حجوزات اليوم.'}</div>`;
   box.querySelectorAll('[data-in]').forEach((btn) => btn.onclick = () => checkIn(btn));
+  box.querySelectorAll('[data-pr]').forEach((btn) => btn.onclick = async () => {
+    busy(btn);
+    try { printTicket(await api('ticketInfo', { code: btn.dataset.pr })); } catch (e) { RC.msg = e.message; renderToday(); }
+    idle(btn);
+  });
+  const lp = document.getElementById('lastPrint');
+  if (lp) lp.onclick = () => RC.last && printTicket(RC.last);
+}
+
+// ---------- تذكرة الطابعة الحرارية ----------
+// تذكرة صغيرة: رقم الدور كبير، والخدمة، ووقت الوصول، والموعد، وعدد اللي قدامه،
+// وكود QR يفتح صفحة تقييم الخدمة على رقم الحجز. المقاس 80 أو 58 مم.
+const PR = { auto: false, paper: '80' };
+try { Object.assign(PR, JSON.parse(localStorage.getItem('cb-print') || '{}')); } catch (_) {}
+const keepPR = () => { try { localStorage.setItem('cb-print', JSON.stringify(PR)); } catch (_) {} };
+function qrDataUrl(text) {
+  if (!window.QRCode) return '';
+  const div = document.createElement('div');
+  new QRCode(div, { text, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M });
+  const c = div.querySelector('canvas');
+  return c ? c.toDataURL('image/png') : '';
+}
+function timeAr(v) {
+  const m = String(v || '').match(/(\d{2}):(\d{2})/);
+  if (!m) return '—';
+  const h = +m[1];
+  return arNum((h % 12 || 12) + ':' + m[2]) + (h < 12 ? ' ص' : ' م');
+}
+function printTicket(t) {
+  const w = PR.paper === '58' ? 48 : 72; // المساحة اللي بتتطبع فعلاً
+  const rateUrl = new URL('index.html#/rate/' + encodeURIComponent(t.code), location.href).href;
+  const qr = qrDataUrl(rateUrl);
+  const logo = new URL('icons/logo.png', location.href).href;
+  const big = PR.paper === '58' ? 18 : 24;
+  const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.queueNo)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: ${PR.paper}mm auto; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: ${w}mm; margin: 0 auto; padding: 3mm 0 6mm; font-family: Tajawal, Tahoma, Arial, sans-serif; color: #000; text-align: center; font-size: 3.3mm; }
+  img.logo { width: 11mm; }
+  .org { font-weight: 700; font-size: 3.4mm; margin-top: 1mm; }
+  .city { font-size: 3.2mm; }
+  hr { border: 0; border-top: .35mm dashed #000; margin: 2mm 0; }
+  .lbl { font-size: 3.2mm; }
+  .q { font-size: ${big}mm; font-weight: 800; line-height: 1.05; direction: ltr; letter-spacing: .5mm; }
+  .svc { font-weight: 700; font-size: 3.6mm; margin-top: 1mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1mm; font-size: 3.3mm; }
+  td { padding: .7mm 0; text-align: right; } td:last-child { text-align: left; font-weight: 700; }
+  .ahead { border: .4mm solid #000; border-radius: 1.5mm; padding: 1.5mm; margin-top: 2mm; font-size: 3.8mm; font-weight: 700; }
+  .code { direction: ltr; font-size: 2.8mm; margin-top: 1mm; }
+  img.qr { width: ${PR.paper === '58' ? 22 : 26}mm; margin-top: 2mm; image-rendering: pixelated; }
+  .foot { font-size: 2.6mm; margin-top: 1mm; }
+</style></head><body>
+  <img class="logo" src="${esc(logo)}" alt="">
+  <div class="org">هيئة المجتمعات العمرانية الجديدة</div>
+  <div class="city">مركز خدمات ${esc(t.cityName || cityName())}</div>
+  <hr>
+  <div class="lbl">رقم الدور</div>
+  <div class="q">${esc(t.queueNo)}</div>
+  <div class="svc">${esc(t.serviceName)}</div>
+  <table>
+    <tr><td>وقت الوصول</td><td>${timeAr(t.arrivedAt)}</td></tr>
+    ${t.slot ? `<tr><td>موعد الحجز</td><td>${timeAr(t.slot)}</td></tr>` : ''}
+    <tr><td>التاريخ</td><td>${esc(new Date().toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }))}</td></tr>
+  </table>
+  <div class="ahead">${t.ahead ? 'أمامك ' + arNum(t.ahead) + ' ' + (t.ahead === 1 ? 'عميل' : t.ahead <= 10 ? 'عملاء' : 'عميلاً') : 'أنت الأول في الانتظار'}</div>
+  <div class="code">${esc(t.code)}</div>
+  <hr>
+  ${qr ? `<img class="qr" src="${qr}" alt="">` : ''}
+  <div class="foot">بعد انتهاء الخدمة امسح الكود لتقييم الخدمة<br>يرجى متابعة شاشة النداء</div>
+</body></html>`;
+  let f = document.getElementById('printFrame');
+  if (f) f.remove();
+  f = document.createElement('iframe');
+  f.id = 'printFrame';
+  f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px';
+  document.body.appendChild(f);
+  const d = f.contentDocument;
+  d.open(); d.write(html); d.close();
+  const go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (_) {} };
+  // نستنى الخط والصور قبل الطباعة (بحد أقصى ثانيتين)
+  const imgs = [...d.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+  Promise.race([Promise.all([d.fonts ? d.fonts.ready : 0, ...imgs]), new Promise((r) => setTimeout(r, 2000))]).then(go);
 }
 
 async function checkIn(btn) {
@@ -431,7 +524,11 @@ async function checkIn(btn) {
   try {
     const r = await api('checkIn', { code: b.code });
     if (r.late) RC.msg = (b.customerName ? b.customerName + ': ' : '') + r.error;
-    else RC.ok = `تم تسجيل حضور ${b.customerName || b.nidMasked} · رقم الدور ${r.queueNo} · ${r.serviceName} · ${r.ahead ? 'أمامه ' + arNum(r.ahead) + ' في الانتظار' : 'الأول في الانتظار'}`;
+    else {
+      RC.last = r;
+      RC.ok = `تم تسجيل حضور ${b.customerName || b.nidMasked} · رقم الدور ${r.queueNo} · ${r.serviceName} · ${r.ahead ? 'أمامه ' + arNum(r.ahead) + ' في الانتظار' : 'الأول في الانتظار'}`;
+      if (PR.auto) printTicket(r);
+    }
   } catch (e) { RC.msg = e.message; }
   const q = document.getElementById('rq'); if (q) q.select();
   await loadToday();
@@ -758,16 +855,17 @@ function renderReport() {
       <div><b>${arNum(tot.transfer)}</b><span>تحويل</span></div>
       <div><b>${arNum(tot.breaks)}</b><span>مرات راحة</span></div>
       <div><b>${arNum(tot.holds)}</b><span>مرات انتظار</span></div>
+      <div><b>${REP.avgRating ? arNum(REP.avgRating) + ' ★' : '—'}</b><span>متوسط تقييم العملاء (${arNum((REP.feedback || []).length)})</span></div>
     </div>
     <div class="scroll"><table class="tbl"><thead><tr>
       <th>الموظف</th><th>الشبابيك</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th>
-      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th><th>مرات الراحة</th><th>إجمالي الراحة</th><th>مرات الانتظار</th><th>إجمالي الانتظار</th><th>مدة التواجد</th>
+      <th>متوسط زمن الخدمة</th><th>أقل</th><th>أكبر</th><th>متوسط الفاصل بين «تم» والنداء التالي</th><th>إجمالي وقت الخدمة</th><th>مرات الراحة</th><th>إجمالي الراحة</th><th>مرات الانتظار</th><th>إجمالي الانتظار</th><th>مدة التواجد</th><th>تقييم العملاء</th>
     </tr></thead><tbody>
     ${REP.summary.map((r) => `<tr>
       <td><b>${esc(r.displayName)}</b><br><small class="hint"><bdi>${esc(r.username)}</bdi></small></td>
       <td>${esc(r.windows)}</td><td>${arNum(r.served)}</td><td>${arNum(r.noshow)}</td><td>${arNum(r.transfer)}</td>
       <td><b>${dur(r.avgService)}</b></td><td>${dur(r.minService)}</td><td>${dur(r.maxService)}</td>
-      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td><td>${arNum(r.breaks || 0)}</td><td>${dur(r.breakSec || 0)}</td><td>${arNum(r.holds || 0)}</td><td>${dur(r.holdSec || 0)}</td><td>${durH(r.presence)}</td></tr>`).join('')}
+      <td><b>${dur(r.avgGap)}</b></td><td>${dur(r.busy)}</td><td>${arNum(r.breaks || 0)}</td><td>${dur(r.breakSec || 0)}</td><td>${arNum(r.holds || 0)}</td><td>${dur(r.holdSec || 0)}</td><td>${durH(r.presence)}</td><td>${r.avgRating ? arNum(r.avgRating) + ' ★ <small>(' + arNum(r.ratings) + ')</small>' : '—'}</td></tr>`).join('')}
     </tbody></table></div>
     ${(REP.services || []).length ? `<h3 style="margin-top:16px">الخدمات</h3>
     <div class="scroll"><table class="tbl"><thead><tr><th>الخدمة</th><th>الإجمالي</th><th>تمت الخدمة</th><th>لم يحضر</th><th>تحويل</th><th>متوسط زمن التنفيذ</th><th>أقل</th><th>أكبر</th><th>إجمالي وقت التنفيذ</th></tr></thead><tbody>
@@ -808,10 +906,10 @@ async function downloadLogs(btn) {
     wb.Workbook = { Views: [{ RTL: true }] };
     X.utils.book_append_sheet(wb, sheet(head.concat([
       ['الموظف', 'اسم المستخدم', 'الشبابيك', 'تمت الخدمة', 'لم يحضر', 'تحويلات لشبابيك أخرى', 'متوسط زمن الخدمة', 'أقل', 'أكبر',
-        'إجمالي وقت الشغل (الخدمة)', 'عدد الراحات', 'إجمالي الراحة', 'عدد مرات الانتظار', 'إجمالي الانتظار', 'متوسط الفاصل بين العملاء', 'أول نشاط', 'آخر نشاط', 'مدة التواجد'],
+        'إجمالي وقت الشغل (الخدمة)', 'عدد الراحات', 'إجمالي الراحة', 'عدد مرات الانتظار', 'إجمالي الانتظار', 'متوسط الفاصل بين العملاء', 'أول نشاط', 'آخر نشاط', 'مدة التواجد', 'عدد التقييمات', 'متوسط التقييم', 'متوسط تعامل الموظف'],
       ...REP.summary.map((r) => [r.displayName, r.username, r.windows, r.served, r.noshow, r.transfer, t(r.avgService), t(r.minService), t(r.maxService),
-        t(r.busy), r.breaks || 0, t(r.breakSec || 0), r.holds || 0, t(r.holdSec || 0), t(r.avgGap), r.first || '', r.last || '', t(r.presence)]),
-    ]), [22, 16, 16, 10, 10, 12, 12, 10, 10, 14, 10, 12, 12, 12, 14, 20, 20, 12]), 'ملخص الموظفين');
+        t(r.busy), r.breaks || 0, t(r.breakSec || 0), r.holds || 0, t(r.holdSec || 0), t(r.avgGap), r.first || '', r.last || '', t(r.presence), r.ratings || 0, r.avgRating ?? '', r.avgStaff ?? '']),
+    ]), [22, 16, 16, 10, 10, 12, 12, 10, 10, 14, 10, 12, 12, 12, 14, 20, 20, 12, 10, 10, 12]), 'ملخص الموظفين');
     X.utils.book_append_sheet(wb, sheet(head.concat([
       ['الخدمة', 'الإجمالي', 'تمت الخدمة', 'لم يحضر', 'تحويل', 'متوسط زمن التنفيذ', 'أقل', 'أكبر', 'إجمالي وقت التنفيذ'],
       ...(REP.services || []).map((x) => [x.serviceName, x.total, x.served, x.noshow, x.transfer, t(x.avgService), t(x.minService), t(x.maxService), t(x.busy)]),
@@ -826,6 +924,10 @@ async function downloadLogs(btn) {
       ['اليوم', 'الموظف', 'الشباك', 'النوع', 'من', 'إلى', 'المدة', 'بالثواني'],
       ...pauses.map((d) => [d.date, d.displayName, d.windowName, RESULT_AR[d.result], (d.calledAt || '').slice(11), (d.endedAt || '').slice(11), t(d.seconds), d.seconds ?? '']),
     ]), [11, 20, 12, 10, 10, 10, 10, 9]), 'الراحات والانتظار');
+    X.utils.book_append_sheet(wb, sheet(head.concat([
+      ['اليوم', 'الكود', 'الخدمة', 'الشباك', 'الموظف', 'التقييم العام', 'وقت الانتظار', 'تعامل الموظف', 'تمت الخدمة بالكامل', 'الملاحظات', 'وقت التقييم'],
+      ...(REP.feedback || []).map((f) => [f.date, f.code, f.serviceName, f.window, f.displayName, f.rating ?? '', f.qWait ?? '', f.qStaff ?? '', f.qDone || '', f.comment || '', f.createdAt]),
+    ]), [11, 22, 30, 12, 20, 10, 10, 10, 12, 50, 18]), 'تقييمات العملاء');
     X.writeFile(wb, 'customer-service-logs-' + REP.cityId + '-' + REP.from + (REP.to !== REP.from ? '_' + REP.to : '') + '.xlsx');
     idle(btn);
   } catch (e) { idle(btn); document.getElementById('repOut').insertAdjacentHTML('afterbegin', alertBox(e.message)); }
