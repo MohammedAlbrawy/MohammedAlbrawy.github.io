@@ -655,11 +655,16 @@ function autoCall(win, now) {
       .finally(() => { autoBusy = false; });
     return;
   }
-  if (!next || !next.slotAt) { line.textContent = 'النداء التلقائي يعمل'; return; }
-  const due = next.slotAt + (cur ? AUTO_GRACE_SEC * 1000 : 0);
-  line.textContent = now < due ? 'النداء التلقائي: سينادي ' + next.q + ' عند موعده' + (cur ? ' (وينهي العميل الحالي)' : '') : 'جاري النداء التلقائي لـ ' + next.q;
-  if (now < due || autoBusy || autoDone[next.code]) return;
-  autoDone[next.code] = 1;
+  // رقم محوّل من شباك تاني (أو مسحوب بـ «استكمال»): العميل جاي من شباك فعلاً، فبيتنادى فوراً
+  // أول ما الموظف يكون فاضي، من غير ما يستنى ميعاده. لو الموظف بيخدم حد، بيستنى لحد ما يخلّص.
+  const urgent = next && (next.from || next.tr || next.pulled);
+  if (urgent && cur) { line.textContent = 'رقم محوّل: ' + next.q + ' (سيتم نداؤه بعد إنهاء العميل الحالي)'; return; }
+  if (!next || (!next.slotAt && !urgent)) { line.textContent = 'النداء التلقائي يعمل'; return; }
+  const due = urgent ? 0 : next.slotAt + (cur ? AUTO_GRACE_SEC * 1000 : 0);
+  line.textContent = now < due ? 'النداء التلقائي: سينادي ' + next.q + ' عند موعده' + (cur ? ' (وينهي العميل الحالي)' : '') : 'جاري النداء التلقائي لـ ' + next.q + (urgent ? ' (محوّل)' : '');
+  const key = next.code + ':' + (next.tr || 0) + ':' + (next.win || '');
+  if (now < due || autoBusy || autoDone[key]) return;
+  autoDone[key] = 1;
   autoBusy = true;
   api('tellerNext', { cityId: S.cityId, windowId: S.windowId, auto: true, code: next.code })
     .then(() => api('queue', { cityId: S.cityId }))
@@ -857,6 +862,11 @@ async function showManage(msg, okMsg) {
   const roles = Object.entries(ROLE_OPTS).filter(([r]) => r !== 'cityadmin' || S.user.role === 'admin');
   main.innerHTML = `
     ${alertBox(msg)}${alertBox(okMsg, true)}
+    <section class="panel" style="margin-bottom:18px">
+      <h2>شاشة الجمهور · ${esc(A.city.name)}</h2>
+      <p class="hint">افتح اللينك ده على التلفزيون أو الشاشة اللي في صالة الانتظار، واضغط "تشغيل الشاشة" علشان الصوت يشتغل.</p>
+      <div class="link-box"><input class="ltr" id="dl" readonly value="${esc(displayUrl)}"><button class="btn ghost" id="cp">نسخ</button><a class="btn ghost" href="${esc(displayUrl)}" target="_blank" rel="noopener">فتح</a></div>
+    </section>
     <div class="cols">
       <section class="panel">
         <h2>شبابيك مركز ${esc(A.city.name)}</h2>
@@ -875,9 +885,6 @@ async function showManage(msg, okMsg) {
             </div>
             <div class="chips">${A.services.map((s) => `<button type="button" class="chip" data-s="${esc(s.id)}" aria-pressed="${w.serviceIds.includes(s.id)}">${esc(s.code)} · ${esc(s.name)}</button>`).join('')}</div>
           </div>`).join('') : '<div class="empty-note">مفيش شبابيك لسه. ضيف عدد الشبابيك اللي في المركز.</div>'}
-        <h3 style="margin-top:22px">شاشة الجمهور</h3>
-        <p class="hint">افتح اللينك ده على التلفزيون أو الشاشة اللي في صالة الانتظار، واضغط "تشغيل الشاشة" علشان الصوت يشتغل.</p>
-        <div class="link-box"><input class="ltr" id="dl" readonly value="${esc(displayUrl)}"><button class="btn ghost" id="cp">نسخ</button><a class="btn ghost" href="${esc(displayUrl)}" target="_blank" rel="noopener">فتح</a></div>
       </section>
       <section class="panel">
         <h2>حسابات الموظفين</h2>
