@@ -984,6 +984,7 @@ async function showManage(msg, okMsg) {
               <input type="number" class="ord" value="${esc(w.order)}" aria-label="الترتيب" min="0">
               <label class="check"><input type="checkbox" class="act" ${w.active ? 'checked' : ''}> شغال</label>
               <button class="btn small sv">حفظ</button>
+              <button class="btn ghost small del" title="حذف الشباك" style="color:var(--danger)">حذف</button>
             </div>
             <div class="chips">${A.services.map((s) => `<button type="button" class="chip" data-s="${esc(s.id)}" aria-pressed="${w.serviceIds.includes(s.id)}">${esc(s.code)} · ${esc(s.name)}</button>`).join('')}</div>
           </div>`).join('') : '<div class="empty-note">مفيش شبابيك لسه. ضيف عدد الشبابيك اللي في المركز.</div>'}
@@ -1035,6 +1036,21 @@ async function showManage(msg, okMsg) {
       };
       try { await api('saveWindow', { window: win }); showManage('', 'اتحفظ ' + win.name); }
       catch (err) { idle(btn); showManage(err.message); }
+    };
+    row.querySelector('.del').onclick = async (e) => {
+      const btn = e.currentTarget;
+      const name = row.querySelector('.nm').value.trim();
+      // تأكيد من غير نافذة المتصفح: ضغطتين على نفس الزرار خلال 4 ثواني
+      if (btn.dataset.armed !== '1') {
+        btn.dataset.armed = '1'; btn.textContent = 'تأكيد حذف ' + name + '؟'; btn.classList.add('red');
+        setTimeout(() => { if (document.body.contains(btn)) { btn.dataset.armed = ''; btn.textContent = 'حذف'; btn.classList.remove('red'); } }, 4000);
+        return;
+      }
+      busy(btn);
+      try {
+        const r = await api('deleteWindow', { windowId: row.dataset.id });
+        showManage('', 'تم حذف ' + r.name + (r.moved ? '، ورجع ' + arNum(r.moved) + ' رقم للانتظار العام' : ''));
+      } catch (err) { idle(btn); showManage(err.message); }
     };
   });
   document.getElementById('cp').onclick = async () => {

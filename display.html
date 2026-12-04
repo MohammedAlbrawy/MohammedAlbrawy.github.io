@@ -295,7 +295,8 @@ function showVoice() {
   el.hidden = false;
   el.title = 'اضغط لاختيار صوت النداء';
   el.onclick = openVoicePicker;
-  if (isSalma(arVoice) || (arVoice && arVoice.name === savedVoice())) { el.className = 'voice'; el.textContent = 'الصوت: ' + (isSalma(arVoice) ? 'سلمى (مصري)' : arVoice.name); }
+  if (PACK.ready) { el.className = 'voice'; el.textContent = 'الصوت: سلمى (مسجّل · يعمل بدون إنترنت)'; }
+  else if (isSalma(arVoice) || (arVoice && arVoice.name === savedVoice())) { el.className = 'voice'; el.textContent = 'الصوت: ' + (isSalma(arVoice) ? 'سلمى (مصري)' : arVoice.name); }
   else if (arVoice) {
     el.className = 'voice bad';
     el.textContent = 'صوت «سلمى» غير متاح على هذا المتصفح، والنداء الآن بصوت: ' + arVoice.name + '. افتح الشاشة من Microsoft Edge، أو اضغط هنا لاختيار الصوت.';
@@ -368,6 +369,74 @@ async function speak(text) {
 }
 // كل دقيقة وإحنا ساكتين: نتأكد إن محرك النطق مش متوقف
 setInterval(() => { if (!announcing && 'speechSynthesis' in window) { try { speechSynthesis.resume(); } catch (_) {} } }, 60000);
+// ---------- صوت سلمى المسجّل (بيشتغل من غير إنترنت) ----------
+// مقاطع صوتية جاهزة بصوت سلمى في فولدر audio (بتتعمل مرة واحدة بـ make-voice). الشاشة بتحمّلها وتحفظها
+// على الجهاز، وبتركّب منها النداء: «عميل رقم» + الحرف + الرقم + «يتوجه إلى شباك رقم» + الرقم.
+// لو فولدر audio مش موجود، أو اسم الشباك مش «شباك N»، الجملة دي بتتقال بالنطق العادي.
+const VOICE_CACHE = 'cb-voice-v1';
+const PACK = { ready: false, bufs: {} };
+async function clipBytes(url) {
+  let c = null;
+  try { c = await caches.open(VOICE_CACHE); const hit = await c.match(url); if (hit) return hit.arrayBuffer(); } catch (_) {}
+  const res = await fetch(url, { cache: 'no-cache' });
+  if (!res.ok) throw new Error(res.status);
+  if (c) c.put(url, res.clone()).catch(() => {});
+  return res.arrayBuffer();
+}
+async function loadVoicePack() {
+  if (!ctx) return;
+  let man;
+  try {
+    const res = await fetch('audio/manifest.json', { cache: 'no-cache' });
+    if (!res.ok) throw 0;
+    man = await res.json();
+  } catch (_) {
+    // من غير نت: نجرب النسخة المحفوظة
+    try { const c = await caches.open(VOICE_CACHE); const hit = await c.match(new URL('audio/manifest.json', location.href).href); man = hit && await hit.json(); } catch (__) {}
+  }
+  if (!man || !man.files) return;
+  try { const c = await caches.open(VOICE_CACHE); c.put(new URL('audio/manifest.json', location.href).href, new Response(JSON.stringify(man), { headers: { 'Content-Type': 'application/json' } })); } catch (_) {}
+  await Promise.all(Object.entries(man.files).map(async ([id, f]) => {
+    try { PACK.bufs[id] = await ctx.decodeAudioData(await clipBytes(new URL('audio/' + f, location.href).href)); } catch (_) {}
+  }));
+  PACK.ready = !!(PACK.bufs.intro && PACK.bufs.go);
+  showVoice();
+}
+function playClip(id) {
+  return new Promise((done) => {
+    const b = PACK.bufs[id];
+    if (!b || !ctx) return done(false);
+    if (ctx.state === 'suspended') ctx.resume();
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain(); g.gain.value = 1;
+    src.buffer = b; src.connect(g).connect(ctx.destination);
+    src.onended = () => done(true);
+    src.start();
+    setTimeout(() => done(true), b.duration * 1000 + 1500);
+  });
+}
+// الجملة → مقاطع، أو null لو ناقص مقطع
+function clipsFor(part, r) {
+  if (!PACK.ready) return null;
+  let ids;
+  if (part === 0) ids = ['intro'];
+  else if (part === 1) {
+    const [letter, num] = String(r.q).split('-');
+    const n = Number(latinDigits(num || ''));
+    ids = ['L-' + String(letter).toUpperCase(), 'N-' + n];
+  } else {
+    const m = latinDigits(r.winName || '').trim().match(/^شباك\s*(?:رقم\s*)?(\d+)$/);
+    if (!m) return null;
+    ids = ['go', 'N-' + Number(m[1])];
+  }
+  return ids.every((id) => PACK.bufs[id]) ? ids : null;
+}
+async function say(part, text, r) {
+  const ids = clipsFor(part, r);
+  if (!ids) return speak(text);
+  for (let i = 0; i < ids.length; i++) { await playClip(ids[i]); if (i < ids.length - 1) await pause(60); }
+}
+
 const announceQ = [];
 let announcing = false;
 async function announce(r) {
@@ -379,10 +448,10 @@ async function announce(r) {
     const x = announceQ.shift();
     const [intro, code, go] = speakParts(x);
     await chime();
-    await speak(intro);
+    await say(0, intro, x);
     await pause(300);
-    await speak(code);
-    await speak(go);
+    await say(1, code, x);
+    await say(2, go, x);
     await pause(300);
   }
   duck(false);
@@ -673,6 +742,7 @@ function start() {
   sound = true;
   if ('speechSynthesis' in window) speechSynthesis.getVoices();
   loadVoices().then(showVoice);
+  loadVoicePack();
   document.documentElement.requestFullscreen?.().catch(() => {});
   document.getElementById('gate').hidden = true;
   // بعد الضغطة المتصفح بيسمح بالصوت، فنشغل الفيديو بالإعدادات المحفوظة
