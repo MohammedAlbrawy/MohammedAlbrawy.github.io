@@ -99,6 +99,8 @@
   .login img { width: 64px; display: block; margin: 0 auto 10px; }
   .login h1 { text-align: center; font-size: 20px; margin: 0 0 18px; }
 
+  .cap { background: var(--paper); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14.5px; line-height: 1.8; }
+  .cap .warn { color: var(--danger); }
   /* ===== الاستقبال ===== */
   .prt { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 14px; color: var(--ink-2); margin: -4px 0 12px; }
   .prt select { width: auto; padding: 4px 8px; font-size: 14px; }
@@ -973,6 +975,10 @@ async function showManage(msg, okMsg) {
       <section class="panel">
         <h2>شبابيك مركز ${esc(A.city.name)}</h2>
         <p class="hint">الاسم هو اللي بيظهر للجمهور على الشاشة. حدد خدمات كل شباك، ولو مفيش خدمة متحددة الشباك بياخد كل الخدمات. الترتيب بيحدد مكانه على الشاشة.</p>
+        ${(() => { const n = A.windows.filter((w) => w.active).length; const none = A.services.filter((sv) => !A.windows.some((w) => w.active && (!w.serviceIds.length || w.serviceIds.includes(sv.id))));
+          return n ? `<div class="cap">📅 مواعيد الحجز بتتوزع على الشبابيك الشغالة: <b>${arNum(n)}</b> ${n === 1 ? 'عميل' : 'عملاء'} في كل ربع ساعة، يعني <b>${arNum(n * 20)}</b> موعد في اليوم (من ٩:٠٠ لحد ١:٤٥).
+            ${none.length ? `<br><span class="warn">⚠ خدمات مفيش شباك بيقدمها، فمش هتظهر للحجز: ${none.map((sv) => esc(sv.name)).join('، ')}</span>` : ''}</div>`
+          : '<div class="cap">📅 مفيش شبابيك شغالة، فالحجز ماشي بنظام 20 موعد لكل خدمة. ضيف الشبابيك علشان المواعيد تتوزع عليها.</div>'; })()}
         <form class="row" id="addW" style="margin-bottom:14px">
           <div><label for="cnt">إضافة شبابيك</label><input id="cnt" type="number" min="1" max="30" value="1" inputmode="numeric"></div>
           <div style="flex:none;min-width:0"><button class="btn">إضافة</button></div>
