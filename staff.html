@@ -363,7 +363,7 @@ function showReception() {
   main.innerHTML = `
     <section class="panel rc">
       <div class="rc-top">
-        <h2>حجوزات اليوم · ${esc(cityName())}</h2>
+        <h2 id="rcTitle">حجوزات اليوم · ${esc(cityName())}</h2>
         <input id="rq" type="search" placeholder="بحث بالاسم أو الرقم القومي أو رقم الدور" aria-label="بحث" value="${esc(RC.q)}">
         <button class="btn ghost small" id="ref">تحديث</button>
       </div>
@@ -401,6 +401,8 @@ function renderToday() {
   if (!box) return;
   document.getElementById('rmsg').innerHTML = alertBox(RC.msg) + alertBox(RC.ok, true)
     + (RC.ok && RC.last ? `<button class="btn ghost small" id="lastPrint" style="margin:-4px 0 12px">🖨 طباعة تذكرة ${esc(RC.last.queueNo)}</button>` : '');
+  const ttl = document.getElementById('rcTitle');
+  if (ttl && /^\d{4}-\d{2}-\d{2}/.test(RC.now)) ttl.textContent = 'حجوزات يوم ' + arNum(RC.now.slice(8, 10) + '/' + RC.now.slice(5, 7) + '/' + RC.now.slice(0, 4)) + ' · ' + cityName();
   const all = RC.list;
   document.getElementById('rf').innerHTML = FILTERS.map(([k, t]) =>
     `<button type="button" data-f="${k}" aria-pressed="${RC.filter === k}">${t} <b>${arNum(all.filter((b) => inFilter(b, k)).length)}</b></button>`).join('');
@@ -497,10 +499,14 @@ function printTicket(t) {
   <table>
     <tr><td>وقت الوصول</td><td>${timeAr(t.arrivedAt)}</td></tr>
     ${t.slot ? `<tr><td>موعد الحجز</td><td>${timeAr(t.slot)}</td></tr>` : ''}
-    <tr><td>التاريخ</td><td>${esc(new Date().toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }))}</td></tr>
+    <tr><td>التاريخ</td><td>${esc((/^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? new Date(t.date + 'T12:00:00Z') : new Date()).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }))}</td></tr>
   </table>
   <div class="ahead">${t.ahead ? 'أمامك ' + arNum(t.ahead) + ' ' + (t.ahead === 1 ? 'عميل' : t.ahead <= 10 ? 'عملاء' : 'عميلاً') : 'أنت الأول في الانتظار'}</div>
   <div class="code">${esc(t.code)}</div>
+  ${t.nid || t.phone ? `<table>
+    ${t.nid ? `<tr><td>الرقم القومي</td><td style="direction:ltr">${esc(t.nid)}</td></tr>` : ''}
+    ${t.phone ? `<tr><td>رقم الهاتف</td><td style="direction:ltr">${esc(t.phone)}</td></tr>` : ''}
+  </table>` : ''}
   <hr>
   ${qr ? `<img class="qr" src="${qr}" alt="">` : ''}
   <div class="foot">بعد انتهاء الخدمة امسح الكود لتقييم الخدمة<br>يرجى متابعة شاشة النداء</div>

@@ -664,7 +664,7 @@ async function showPlace(msg) {
 }
 
 const docsBox = (docs) => docs && docs.length ? `<div class="docs"><strong>المستندات المطلوبة</strong><ul>${docs.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></div>` : '';
-const daysHead = (msg) => `${backBtn()}${stepsBar(2)}<h2 tabindex="-1">اختار اليوم</h2><p class="hint">${esc(service().name)} · ${esc(city().name)}</p>${alertBox(msg)}`;
+const daysHead = (msg) => `${backBtn()}${stepsBar(2)}<h2 tabindex="-1">اختار اليوم</h2><p class="hint">${esc(service().name)} · ${esc(city().name)}</p><p class="hint">الحجز متاح خلال ١٤ يوماً، بحد أقصى ٣ حجوزات.</p>${alertBox(msg)}`;
 
 async function showDays(msg) {
   app.innerHTML = daysHead(msg) + '<div class="empty"><span class="spinner"></span>بنجيب الأيام المتاحة</div>';
@@ -702,7 +702,7 @@ function renderDays(msg) {
   const confirm = document.getElementById('confirm');
   if (confirm) confirm.onclick = async () => {
     busy(confirm, 'جاري تأكيد الحجز');
-    const payload = Object.assign(who(), { cityId: state.cityId, serviceId: state.serviceId, date: state.date });
+    const payload = Object.assign(who(), session && session.nid ? { nationalId: session.nid } : {}, { cityId: state.cityId, serviceId: state.serviceId, date: state.date });
     try {
       const b = await api('book', payload);
       delete avail[state.cityId];
@@ -803,7 +803,7 @@ function showMine({ bookings = [], toRate = [] } = {}, msg) {
       ${toRate.map((r) => `<button class="row-rate" data-rate="${esc(r.code)}"><span>${esc(r.serviceName)}<small>${esc(r.cityName)} · ${esc(fmtDay(r.date))}</small></span><span class="go">قيّم الخدمة</span></button>`).join('')}
     </div>` : ''}
     <h2 tabindex="-1">حجوزاتي</h2>
-    <p class="hint">الحجوزات اللي لسه موعدها مجاش. الحد الأقصى ٣ حجوزات قائمة في نفس الوقت.</p>
+    <p class="hint">الحجوزات اللي لسه موعدها مجاش. بحد أقصى ٣ حجوزات خلال ١٤ يوماً.</p>
     ${alertBox(msg)}
     ${bookings.length ? bookings.map((b) => `${cardHtml(b, true)}
       <div class="card-actions">
