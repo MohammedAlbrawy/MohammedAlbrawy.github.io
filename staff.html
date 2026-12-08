@@ -1028,8 +1028,9 @@ async function showManage(msg, okMsg) {
         </div>
       </section>
     </div>
-    ${S.user.role === 'admin' ? reportPanel() : ''}`;
-  if (S.user.role === 'admin') bindReport();
+    ${S.user.role === 'admin' ? reportPanel() : ''}
+    ${S.user.role === 'admin' ? '<section class="panel" id="kioskPanel" style="margin-top:18px"><h2>أجهزة الكيوسك</h2><div class="empty-note"><span class="spinner"></span></div></section>' : ''}`;
+  if (S.user.role === 'admin') { bindReport(); loadKiosks(); }
 
   document.getElementById('addW').onsubmit = async (e) => {
     e.preventDefault();
@@ -1093,6 +1094,69 @@ async function showManage(msg, okMsg) {
   main.querySelectorAll('[data-tg]').forEach((b) => b.onclick = () => {
     const u = findU(b.dataset.tg);
     saveU(b, u, { active: !u.active }, u.active ? 'اتوقف الحساب' : 'اتشغل الحساب');
+  });
+}
+
+// ---------- أجهزة الكيوسك (الأدمن) ----------
+// الأدمن بيحدد لكل جهاز العمليات اللي مسموح له يبعتها، وأي طلب بيتسجل في السجل
+async function loadKiosks(msg, okMsg, newKey) {
+  const box = document.getElementById('kioskPanel'); if (!box) return;
+  let K;
+  try { K = await api('kioskList', { cityId: S.cityId }); }
+  catch (e) { box.innerHTML = '<h2>أجهزة الكيوسك</h2>' + alertBox(e.message); return; }
+  const ops = Object.entries(K.ops).filter(([o]) => o !== 'info');
+  const apiUrl = typeof API_URL !== 'undefined' ? API_URL : '';
+  box.innerHTML = `
+    <h2>أجهزة الكيوسك · ${esc(A.city.name)}</h2>
+    <p class="hint">كل جهاز كيوسك له رقم ومفتاح سري. حدد العمليات المسموح بها لكل جهاز؛ أي طلب لعملية غير محددة يُرفض ويُسجَّل في السجل بالأسفل.</p>
+    ${alertBox(msg)}${alertBox(okMsg, true)}
+    ${newKey ? `<div class="alert ok" style="direction:rtl">احفظ بيانات الجهاز دي وسلّمها لشركة الكيوسك، <b>المفتاح مش هيظهر تاني</b>:
+      <div class="link-box" style="margin-top:8px"><input class="ltr" id="kcred" readonly value="${esc(JSON.stringify({ url: apiUrl, kioskId: newKey.id, key: newKey.key }))}"><button class="btn ghost" id="kcp">نسخ</button></div></div>` : ''}
+    <form class="row" id="kAdd" style="margin-bottom:14px">
+      <div><label for="kn">اسم الجهاز</label><input id="kn" maxlength="60" placeholder="كيوسك المدخل" required></div>
+      <div style="flex:none;min-width:0"><button class="btn">إضافة جهاز</button></div>
+    </form>
+    ${K.kiosks.length ? K.kiosks.map((k) => `
+      <div class="win-row" data-id="${esc(k.id)}">
+        <div class="top">
+          <input type="text" class="nm" value="${esc(k.name)}" aria-label="اسم الجهاز" maxlength="60">
+          <bdi class="hint ltr" style="flex:none">${esc(k.id)}</bdi>
+          <label class="check"><input type="checkbox" class="act" ${k.active ? 'checked' : ''}> شغال</label>
+          <button class="btn small sv">حفظ</button>
+          <button class="btn ghost small nk">مفتاح جديد</button>
+        </div>
+        <div class="chips">${ops.map(([o, n]) => `<button type="button" class="chip" data-o="${o}" aria-pressed="${k.perms.includes(o)}">${esc(n)}</button>`).join('')}</div>
+        <small class="hint">آخر اتصال: ${k.lastSeen ? esc(k.lastSeen) : 'لم يتصل بعد'}</small>
+      </div>`).join('') : '<div class="empty-note">مفيش أجهزة كيوسك لسه.</div>'}
+    <details style="margin-top:14px"${K.log.length ? '' : ' hidden'}><summary>سجل طلبات الكيوسك (آخر ${arNum(K.log.length)})</summary>
+      <div class="scroll"><table class="tbl"><thead><tr><th>الوقت</th><th>الجهاز</th><th>العملية</th><th>المرجع</th><th>النتيجة</th></tr></thead><tbody>
+      ${K.log.map((l) => `<tr><td class="ltr">${esc(l.at)}</td><td>${esc(l.kioskName || l.kioskId)}</td><td>${esc(K.ops[l.op] || l.op)}</td><td class="ltr">${esc(l.ref)}</td>
+        <td>${l.ok === 'نعم' ? '✓' : `<span class="tag noshow">مرفوض</span> ${esc(l.message)}`}</td></tr>`).join('')}
+      </tbody></table></div></details>`;
+  const cp = document.getElementById('kcp');
+  if (cp) cp.onclick = async () => { const el = document.getElementById('kcred'); try { await navigator.clipboard.writeText(el.value); } catch (_) { el.select(); document.execCommand('copy'); } cp.textContent = 'اتنسخ'; };
+  document.getElementById('kAdd').onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.target.querySelector('button'); busy(btn);
+    try { const r = await api('kioskSave', { kiosk: { cityId: S.cityId, name: document.getElementById('kn').value.trim(), perms: [] } }); loadKiosks('', 'اتضاف ' + r.name + '. حدد العمليات المسموح بها له واضغط حفظ.', r); }
+    catch (err) { idle(btn); loadKiosks(err.message); }
+  };
+  box.querySelectorAll('.chip').forEach((c) => c.onclick = () => c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'));
+  box.querySelectorAll('.win-row').forEach((row) => {
+    row.querySelector('.sv').onclick = async (e) => {
+      const btn = e.currentTarget; busy(btn);
+      const k = { id: row.dataset.id, name: row.querySelector('.nm').value.trim(), active: row.querySelector('.act').checked,
+        perms: [...row.querySelectorAll('.chip[aria-pressed="true"]')].map((c) => c.dataset.o) };
+      try { await api('kioskSave', { kiosk: k }); loadKiosks('', 'اتحفظ ' + k.name); }
+      catch (err) { idle(btn); loadKiosks(err.message); }
+    };
+    row.querySelector('.nk').onclick = async (e) => {
+      const btn = e.currentTarget;
+      if (btn.dataset.armed !== '1') { btn.dataset.armed = '1'; btn.textContent = 'تأكيد؟ المفتاح القديم هيقف'; btn.classList.add('red');
+        setTimeout(() => { if (document.body.contains(btn)) { btn.dataset.armed = ''; btn.textContent = 'مفتاح جديد'; btn.classList.remove('red'); } }, 4000); return; }
+      busy(btn);
+      try { const r = await api('kioskKey', { id: row.dataset.id }); loadKiosks('', 'اتعمل مفتاح جديد، والمفتاح القديم وقف.', r); }
+      catch (err) { idle(btn); loadKiosks(err.message); }
+    };
   });
 }
 
