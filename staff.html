@@ -264,12 +264,12 @@ async function api(action, payload = {}) {
 }
 
 const ROLE_TABS = {
-  admin: ['reception', 'teller', 'manage'],
+  admin: ['reception', 'teller', 'manage', 'kiosk', 'report'],
   cityadmin: ['reception', 'teller', 'manage'],
   reception: ['reception'],
   teller: ['teller'],
 };
-const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة' };
+const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة', kiosk: 'Kiosk', report: 'تقرير' };
 
 // ---------- الدخول ----------
 function showLogin(msg) {
@@ -326,7 +326,7 @@ function shell() {
   document.getElementById('out').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
   document.querySelectorAll('.tabs [data-t]').forEach((b) => b.onclick = () => { S.tab = b.dataset.t; save(); shell(); });
   stopPoll();
-  ({ reception: showReception, teller: showTeller, manage: showManage })[S.tab]();
+  ({ reception: showReception, teller: showTeller, manage: showManage, kiosk: showKiosk, report: showReport })[S.tab]();
 }
 function keepPrefs() { save(); store.set(KEY + '_prefs', { cityId: S.cityId, windowId: S.windowId }); }
 const cityName = () => (S.cities.find((c) => c.id === S.cityId) || {}).name || '';
@@ -1028,9 +1028,7 @@ async function showManage(msg, okMsg) {
         </div>
       </section>
     </div>
-    ${S.user.role === 'admin' ? reportPanel() : ''}
-    ${S.user.role === 'admin' ? '<section class="panel" id="kioskPanel" style="margin-top:18px"><h2>أجهزة الكيوسك</h2><div class="empty-note"><span class="spinner"></span></div></section>' : ''}`;
-  if (S.user.role === 'admin') { bindReport(); loadKiosks(); }
+    `;
 
   document.getElementById('addW').onsubmit = async (e) => {
     e.preventDefault();
@@ -1097,6 +1095,18 @@ async function showManage(msg, okMsg) {
   });
 }
 
+// ---------- تبويب التقرير (الأدمن) ----------
+function showReport() {
+  document.getElementById('main').innerHTML = reportPanel().replace('style="margin-top:18px" ', '');
+  bindReport();
+}
+
+// ---------- تبويب Kiosk (الأدمن) ----------
+function showKiosk() {
+  document.getElementById('main').innerHTML = '<section class="panel" id="kioskPanel"><h2>أجهزة الكيوسك</h2><div class="empty-note"><span class="spinner"></span></div></section>';
+  loadKiosks();
+}
+
 // ---------- أجهزة الكيوسك (الأدمن) ----------
 // الأدمن بيحدد لكل جهاز العمليات اللي مسموح له يبعتها، وأي طلب بيتسجل في السجل
 async function loadKiosks(msg, okMsg, newKey) {
@@ -1107,7 +1117,7 @@ async function loadKiosks(msg, okMsg, newKey) {
   const ops = Object.entries(K.ops).filter(([o]) => o !== 'info');
   const apiUrl = typeof API_URL !== 'undefined' ? API_URL : '';
   box.innerHTML = `
-    <h2>أجهزة الكيوسك · ${esc(A.city.name)}</h2>
+    <h2>أجهزة الكيوسك · ${esc(cityName())}</h2>
     <p class="hint">كل جهاز كيوسك له رقم ومفتاح سري. حدد العمليات المسموح بها لكل جهاز؛ أي طلب لعملية غير محددة يُرفض ويُسجَّل في السجل بالأسفل.</p>
     ${alertBox(msg)}${alertBox(okMsg, true)}
     ${newKey ? `<div class="alert ok" style="direction:rtl">احفظ بيانات الجهاز دي وسلّمها لشركة الكيوسك، <b>المفتاح مش هيظهر تاني</b>:
