@@ -1,6 +1,6 @@
 // بيخلي الصفحة تفتح حتى لو النت ضعيف أو مقطوع، وبيجيب أحدث نسخة لما النت يبقى متاح.
 // طلبات السيرفر (script.google.com) مبتتخزنش أبدًا.
-const CACHE = 'cb-shell-v12';
+const CACHE = 'cb-shell-v13';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/logo.png'];
 
 self.addEventListener('install', (e) => {
@@ -26,7 +26,8 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     const key = new Request(url.origin + url.pathname);
     e.respondWith(
-      fetch(req)
+      // no-cache: يسأل GitHub كل مرة (من غيره المتصفح بيفضل يعرض النسخة القديمة لحد 10 دقايق بعد الرفع)
+      fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => { if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(key, copy)); } return res; })
         .catch(() => caches.match(key).then((hit) => hit || caches.match('./index.html')))
     );
