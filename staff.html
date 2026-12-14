@@ -362,13 +362,15 @@ const ROLE_TABS = {
 const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة', dash: 'لوحات المعلومات', kiosk: 'Kiosk', report: 'تقرير' };
 // تطبيق موظف الشباك (?app=teller) وتطبيق لوحات المعلومات (?app=dash): نفس الصفحة بتبويب واحد
 const APP = (new URLSearchParams(location.search).get('app') || '').toLowerCase();
+// ?app=teller هو تطبيق الموظفين (الاسم فضل teller علشان لينك البداية متسجل جوه باكدج Google Play):
+// الاستقبال والشباك ومدير المدينة ولوحات المعلومات والأدمن العام، وكل واحد بيفتح على صلاحياته
 const APPS = {
-  teller: { tabs: ['teller'], title: 'تطبيق موظف الشباك', deny: 'عفواً، هذا التطبيق مخصص لموظفي الشبابيك. يرجى استخدام لوحة الموظفين.' },
+  teller: { tabs: null, title: 'حجز وإدارة عملاء مراكز خدمات المواطنين' },
   dash: { tabs: ['dash'], title: 'لوحات المعلومات', deny: 'عفواً، هذا التطبيق مخصص لمدير مركز المعلومات ورئيس الجهاز. يرجى استخدام لوحة الموظفين.' },
 };
 function myTabs() {
   const tabs = ROLE_TABS[S.user.role] || ['reception'];
-  return APPS[APP] ? tabs.filter((t) => APPS[APP].tabs.includes(t)) : tabs;
+  return APPS[APP] && APPS[APP].tabs ? tabs.filter((t) => APPS[APP].tabs.includes(t)) : tabs;
 }
 
 // ---------- الدخول ----------
@@ -417,7 +419,7 @@ function shell() {
   root.innerHTML = `
     <header class="bar">
       <img src="icons/logo.png" alt="">
-      <div class="title">${APPS[APP] ? APPS[APP].title + ' · ' : ''}مراكز خدمات المواطنين<small>هيئة المجتمعات العمرانية الجديدة · <span class="slogan">نحو مدن ذكية ومستدامة</span></small></div>
+      <div class="title">${APPS[APP] && APP === 'teller' ? APPS[APP].title : (APPS[APP] ? APPS[APP].title + ' · ' : '') + 'مراكز خدمات المواطنين'}<small>هيئة المجتمعات العمرانية الجديدة · <span class="slogan">نحو مدن ذكية ومستدامة</span></small></div>
       <div class="grow"></div>
       ${'Notification' in window && Notification.permission === 'default' && ['teller', 'cityadmin', 'admin'].includes(S.user.role) ? '<button class="ntf" id="ntf">🔔 تفعيل الإشعارات</button>' : ''}
       ${S.tab === 'dash' ? '' : S.cities.length > 1

@@ -1,8 +1,8 @@
 {
   "id": "./staff.html?app=teller",
-  "name": "موظف الشباك · مراكز خدمات المواطنين",
-  "short_name": "موظف الشباك",
-  "description": "تطبيق موظف الشباك: النداء على العملاء وإدارة الدور بمراكز خدمات المواطنين - هيئة المجتمعات العمرانية الجديدة",
+  "name": "حجز وإدارة عملاء مراكز خدمات المواطنين",
+  "short_name": "إدارة العملاء",
+  "description": "حجز وإدارة عملاء مراكز خدمات المواطنين لموظفي وإدارة المراكز والأدمن العام: الاستقبال والشبابيك وإدارة المدن ولوحات المعلومات، كلٌّ حسب صلاحياته - هيئة المجتمعات العمرانية الجديدة",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./staff.html?app=teller",
@@ -12,8 +12,23 @@
   "background_color": "#061731",
   "theme_color": "#0B2550",
   "icons": [
-    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "icons/icon-round-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-round-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
