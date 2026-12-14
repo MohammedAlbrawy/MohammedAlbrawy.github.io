@@ -1,0 +1,19 @@
+{
+  "id": "./staff.html?app=dash",
+  "name": "لوحات المعلومات · مراكز خدمات المواطنين",
+  "short_name": "لوحات المعلومات",
+  "description": "لوحات معلومات مراكز خدمات المواطنين لمدير مركز المعلومات ورئيس الجهاز - هيئة المجتمعات العمرانية الجديدة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./staff.html?app=dash",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#061731",
+  "theme_color": "#0B2550",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

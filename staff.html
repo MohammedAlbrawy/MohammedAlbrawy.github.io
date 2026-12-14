@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E3A55">
+<meta name="theme-color" content="#0B2550">
+<script>
+  // نفس الصفحة بتشتغل كتطبيق لموظف الشباك (?app=teller) أو للوحات المعلومات (?app=dash)، ولكل واحد manifest باسمه علشان يتثبت لوحده
+  (function () {
+    var a = (new URLSearchParams(location.search).get('app') || '').toLowerCase();
+    if (a === 'teller' || a === 'dash') document.write('<link rel="manifest" href="' + a + '.webmanifest">');
+  })();
+</script>
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <title>لوحة الموظفين · مراكز خدمات المواطنين</title>
@@ -12,29 +19,35 @@
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
+  /* الهوية البصرية: من غلاف الهيئة — كحلي ليلي، دهبي، أخضر الورقة، ونحاسي الترس */
   :root {
-    --paper: #F3F2EC;
+    --paper: #F4F2EC;
     --surface: #FFFFFF;
-    --ink: #10222F;
-    --ink-2: #5A6670;
-    --line: #DED9CC;
-    --brand: #0E3A55;
+    --ink: #0D1B33;
+    --ink-2: #55617A;
+    --line: #DCD6C6;
+    --brand: #0E2F63;
     --brand-ink: #FFFFFF;
-    --brand-soft: #E6EDF2;
-    --accent: #3B7A24;
-    --accent-soft: #E7F1E1;
-    --gold: #B5852A;
-    --gold-soft: #F6ECD5;
+    --brand-soft: #E5EBF5;
+    --accent: #3F7A22;
+    --accent-soft: #E6F0DD;
+    --gold: #B8862A;
+    --gold-soft: #F7EBD0;
+    --copper: #B5623A;
     --danger: #A8322B;
     --danger-soft: #F6E4E2;
     --focus: #2F6FDB;
+    --navy-1: #061731;
+    --navy-2: #0E2F63;
+    --gold-grad: linear-gradient(90deg, #B4801C, #F0C35A 50%, #B4801C);
+    --skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='60' viewBox='0 0 600 60'%3E%3Cg fill='%23FFFFFF' fill-opacity='.06'%3E%3Crect x='0' y='30' width='34' height='30'/%3E%3Crect x='38' y='14' width='26' height='46'/%3E%3Crect x='68' y='36' width='40' height='24'/%3E%3Crect x='112' y='6' width='30' height='54'/%3E%3Crect x='146' y='26' width='44' height='34'/%3E%3Crect x='194' y='18' width='24' height='42'/%3E%3Crect x='222' y='40' width='50' height='20'/%3E%3Crect x='276' y='10' width='34' height='50'/%3E%3Crect x='314' y='32' width='30' height='28'/%3E%3Crect x='348' y='20' width='46' height='40'/%3E%3Crect x='398' y='4' width='28' height='56'/%3E%3Crect x='430' y='34' width='38' height='26'/%3E%3Crect x='472' y='22' width='30' height='38'/%3E%3Crect x='506' y='12' width='40' height='48'/%3E%3Crect x='550' y='36' width='50' height='24'/%3E%3C/g%3E%3C/svg%3E");
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #0A1720; --surface: #11232F; --ink: #EAF0F3; --ink-2: #A3B2BC; --line: #24394A;
-      --brand: #7FB3D3; --brand-ink: #06202F; --brand-soft: #16334A; --accent: #78BF5A; --accent-soft: #1A3320;
-      --gold: #E2B656; --gold-soft: #3A2F16; --danger: #F08C84; --danger-soft: #3A1F1F; --focus: #8DB6F5;
+      --paper: #06142A; --surface: #0C1F3D; --ink: #EEF2F8; --ink-2: #A5B2C8; --line: #1F3356;
+      --brand: #8FB3E8; --brand-ink: #061430; --brand-soft: #15305A; --accent: #7DBE57; --accent-soft: #17311B;
+      --gold: #E8B24A; --gold-soft: #3A2E14; --copper: #E08A5C; --danger: #F08C84; --danger-soft: #3A1F1F; --focus: #8DB6F5;
       color-scheme: dark;
     }
   }
@@ -46,17 +59,18 @@
   [hidden] { display: none !important; }
 
   /* ===== الشريط العلوي ===== */
-  .bar { background: #0E3A55; color: #fff; display: flex; align-items: center; gap: 14px; padding: 10px 20px; flex-wrap: wrap; }
+  .bar { background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(135deg, var(--navy-1), var(--navy-2)); color: #fff; display: flex; align-items: center; gap: 14px; padding: 10px 20px; flex-wrap: wrap; }
   .bar img { width: 40px; height: 40px; border-radius: 50%; background: #fff; padding: 3px; }
   .bar .title { font-weight: 700; line-height: 1.3; }
   .bar .title small { display: block; font-weight: 400; opacity: .8; font-size: 13px; }
+  .bar .title .slogan { color: #E8B24A; opacity: 1; font-weight: 500; }
   .bar .grow { flex: 1; }
-  .bar select { background: #164B6D; border: 1px solid #2B648A; color: #fff; border-radius: 10px; padding: 6px 10px; }
+  .bar select { background: #12346B; border: 1px solid #3A5A8F; color: #fff; border-radius: 10px; padding: 6px 10px; }
   .bar .who { font-size: 14px; opacity: .9; }
-  .bar .out { background: none; border: 1px solid #2B648A; color: #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; }
+  .bar .out { background: none; border: 1px solid #C9962B; color: #fff; border-radius: 10px; padding: 6px 12px; cursor: pointer; }
 
-  .tabs { display: flex; gap: 4px; padding: 0 20px; background: #0E3A55; border-bottom: 4px solid var(--gold); }
-  .tabs button { background: none; border: 0; color: #C9D8E3; padding: 10px 18px; cursor: pointer; border-radius: 10px 10px 0 0; font-weight: 500; }
+  .tabs { display: flex; gap: 4px; padding: 0 20px; background: var(--navy-1); border-bottom: 4px solid transparent; border-image: var(--gold-grad) 1; overflow-x: auto; }
+  .tabs button { background: none; border: 0; color: #C8D3E6; white-space: nowrap; padding: 10px 18px; cursor: pointer; border-radius: 10px 10px 0 0; font-weight: 500; }
   .tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); font-weight: 700; }
 
   main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
@@ -98,6 +112,8 @@
   .login .panel { padding: 26px; }
   .login img { width: 64px; display: block; margin: 0 auto 10px; }
   .login h1 { text-align: center; font-size: 20px; margin: 0 0 18px; }
+  .login h1 .slogan-l { display: block; font-size: 13px; color: var(--gold); font-weight: 500; margin-top: 2px; }
+  .login .panel { border-top: 5px solid transparent; border-image: var(--gold-grad) 1; border-image-slice: 5 0 0 0; }
 
   .cap { background: var(--paper); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 14.5px; line-height: 1.8; }
   .cap .warn { color: var(--danger); }
@@ -144,7 +160,7 @@
   video.cam { width: 100%; border-radius: 12px; background: #000; margin-top: 10px; max-height: 300px; object-fit: cover; }
 
   /* ===== الشباك ===== */
-  .now { text-align: center; padding: 26px 18px; border-top: 6px solid var(--gold); }
+  .now { text-align: center; padding: 26px 18px; border-top: 6px solid transparent; border-image: var(--gold-grad) 1; border-image-slice: 6 0 0 0; }
   .now .lbl { color: var(--ink-2); font-size: 15px; }
   .now .qno { font-size: clamp(64px, 11vw, 120px); line-height: 1.05; display: block; margin: 6px 0; }
   .now .svc { font-size: 19px; font-weight: 500; }
@@ -216,6 +232,79 @@
   .check input { width: auto; }
   .link-box { display: flex; gap: 8px; }
   .link-box input { flex: 1; }
+  /* ===== النداء التالت والمهلة والنداء الطارئ ===== */
+  .calls.max b { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
+  .maxnote { margin-top: 8px; background: var(--danger-soft); color: var(--danger); border-radius: 10px; padding: 8px 12px; font-size: 14.5px; font-weight: 500; }
+  .td-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .td-head h3 { flex: 1; margin: 0; }
+  .tdl li .res { font-size: 12.5px; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+  .res.attended { background: var(--accent-soft); color: var(--accent); }
+  .res.transfer { background: var(--brand-soft); color: var(--brand); }
+  .res.noshow { background: var(--danger-soft); color: var(--danger); }
+  .cd { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--copper); }
+  .cd.out { color: var(--ink-2); font-weight: 500; }
+  .emf { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+  .emf input { flex: 1; direction: ltr; text-align: center; font-weight: 700; letter-spacing: .04em; }
+  .btn.emg { background: var(--copper); color: #fff; }
+  .est { font-size: 12.5px; border-radius: 99px; padding: 2px 9px; white-space: nowrap; }
+  .est.pending { background: var(--gold-soft); color: #7A5408; }
+  .est.approved { background: var(--accent-soft); color: var(--accent); }
+  .est.rejected, .est.expired { background: var(--danger-soft); color: var(--danger); }
+  .mysvc { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; margin: 2px 0 8px; font-size: 13px; color: var(--ink-2); align-items: center; }
+  .mysvc span { background: var(--gold-soft); color: var(--ink); border-radius: 99px; padding: 1px 9px; }
+  /* شريط طلبات النداء الطارئ لمدير المدينة */
+  #emBar { position: fixed; inset-inline: 0; top: 0; z-index: 80; display: flex; flex-direction: column; gap: 8px; padding: 10px; pointer-events: none; align-items: center; }
+  .emcard { pointer-events: auto; width: min(640px, 100%); background: var(--surface); border: 2px solid var(--copper); border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(6, 23, 49, .35); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .emcard .qno { font-size: 30px; color: var(--copper); }
+  .emcard .info { flex: 1; min-width: 200px; font-size: 14px; }
+  .emcard .info b { display: block; font-size: 15.5px; }
+  .emcard .acts2 { display: flex; gap: 6px; }
+  .emcard.ring { animation: ring 1s ease-in-out infinite alternate; }
+  @keyframes ring { from { box-shadow: 0 0 0 0 rgba(181, 98, 58, .6); } to { box-shadow: 0 0 0 10px rgba(181, 98, 58, 0); } }
+  @media (prefers-reduced-motion: reduce) { .emcard.ring { animation: none; } }
+  .ntf { background: none; border: 1px solid #C9962B; color: #F0C35A; border-radius: 10px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+  /* ===== تعيين موظف الشباك ===== */
+  tr.asg td { background: var(--paper); }
+  .asg-box { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
+  .asg-box select { max-width: 260px; }
+  .asg-now { font-size: 12.5px; color: var(--ink-2); }
+  /* ===== لوحات المعلومات ===== */
+  .dfil { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 16px; }
+  .dfil > div { min-width: 150px; }
+  .dfil .quick { display: flex; gap: 6px; }
+  .dhead { border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; color: #fff; background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(135deg, var(--navy-1), var(--navy-2)); position: relative; overflow: hidden; }
+  .dhead::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: var(--gold-grad); }
+  .dhead h2 { color: #fff; }
+  .dhead small { color: #E8B24A; font-weight: 500; }
+  .live { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .live .lc { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .live .lc h4 { margin: 0 0 8px; font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .live .lc h4 i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .live .lc .g { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .live .lc .g div { background: var(--paper); border-radius: 10px; padding: 6px 8px; font-size: 12.5px; color: var(--ink-2); }
+  .live .lc .g b { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .live .lc .g .warn b { color: var(--copper); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; position: relative; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; inset-block: 0; inset-inline-start: 0; width: 4px; background: var(--gold); }
+  .kpi.g::before { background: var(--accent); } .kpi.c::before { background: var(--copper); } .kpi.n::before { background: var(--brand); }
+  .kpi span { display: block; font-size: 13px; color: var(--ink-2); }
+  .kpi b { display: block; font-size: 28px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  .kpi small { color: var(--ink-2); font-size: 12px; }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 900px) { .dgrid { grid-template-columns: 1fr; } }
+  .barcell { display: flex; align-items: center; gap: 8px; min-width: 120px; }
+  .barcell i { display: block; height: 10px; border-radius: 99px; background: var(--brand); min-width: 2px; }
+  .barcell b { font-variant-numeric: tabular-nums; }
+  .pct { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .pct.hi { color: var(--accent); } .pct.mid { color: var(--gold); } .pct.lo { color: var(--danger); }
+  .hours { display: flex; align-items: flex-end; gap: 6px; height: 170px; padding-top: 10px; }
+  .hours .h { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font-size: 12px; color: var(--ink-2); }
+  .hours .h i { width: 100%; max-width: 38px; background: linear-gradient(180deg, #F0C35A, #B4801C); border-radius: 6px 6px 0 0; min-height: 2px; }
+  .hours .h b { color: var(--ink); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .hours.days .h i { background: linear-gradient(180deg, #3A6FB8, var(--navy-2)); }
+  .tbl td.num, .tbl th.num { text-align: center; font-variant-numeric: tabular-nums; }
+
   /* ===== العلامة المائية وحقوق الملكية ===== */
   body { padding-bottom: 30px; }
   .wm { position: fixed; inset-inline-start: 10px; bottom: 8px; z-index: 50; display: flex; align-items: center; gap: 6px;
@@ -264,20 +353,32 @@ async function api(action, payload = {}) {
 }
 
 const ROLE_TABS = {
-  admin: ['reception', 'teller', 'manage', 'kiosk', 'report'],
+  admin: ['reception', 'teller', 'manage', 'dash', 'kiosk', 'report'],
   cityadmin: ['reception', 'teller', 'manage'],
   reception: ['reception'],
   teller: ['teller'],
+  dash: ['dash'],
 };
-const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة', kiosk: 'Kiosk', report: 'تقرير' };
+const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة', dash: 'لوحات المعلومات', kiosk: 'Kiosk', report: 'تقرير' };
+// تطبيق موظف الشباك (?app=teller) وتطبيق لوحات المعلومات (?app=dash): نفس الصفحة بتبويب واحد
+const APP = (new URLSearchParams(location.search).get('app') || '').toLowerCase();
+const APPS = {
+  teller: { tabs: ['teller'], title: 'تطبيق موظف الشباك', deny: 'عفواً، هذا التطبيق مخصص لموظفي الشبابيك. يرجى استخدام لوحة الموظفين.' },
+  dash: { tabs: ['dash'], title: 'لوحات المعلومات', deny: 'عفواً، هذا التطبيق مخصص لمدير مركز المعلومات ورئيس الجهاز. يرجى استخدام لوحة الموظفين.' },
+};
+function myTabs() {
+  const tabs = ROLE_TABS[S.user.role] || ['reception'];
+  return APPS[APP] ? tabs.filter((t) => APPS[APP].tabs.includes(t)) : tabs;
+}
 
 // ---------- الدخول ----------
 function showLogin(msg) {
+  clearTimeout(EM.timer); stopBuzz(); const eb = document.getElementById('emBar'); if (eb) eb.innerHTML = '';
   root.innerHTML = `
     <div class="login">
       <form class="panel" id="f">
         <img src="icons/logo.png" alt="">
-        <h1>لوحة موظفي مراكز الخدمة</h1>
+        <h1>${APPS[APP] ? APPS[APP].title : 'لوحة موظفي مراكز الخدمة'}<small class="slogan-l">نحو مدن ذكية ومستدامة</small></h1>
         ${alertBox(msg)}
         <div class="field"><label for="u">اسم المستخدم</label><input id="u" dir="auto" maxlength="30" autocomplete="username" autocapitalize="none" required></div>
         <div class="field"><label for="p">كلمة السر</label><input class="ltr" id="p" type="password" autocomplete="current-password" required></div>
@@ -300,7 +401,12 @@ function showLogin(msg) {
 
 // ---------- الهيكل ----------
 function shell() {
-  const tabs = ROLE_TABS[S.user.role] || ['reception'];
+  const tabs = myTabs();
+  if (!tabs.length) {
+    root.innerHTML = '<main>' + alertBox(APPS[APP].deny) + '<button id="back" type="button" class="btn" style="margin-top:12px">تسجيل الخروج</button></main>';
+    document.getElementById('back').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
+    return;
+  }
   if (!tabs.includes(S.tab)) S.tab = tabs[0];
   if (!S.cities.length) {
     root.innerHTML = '<main>' + alertBox('عفواً .. هذا الحساب غير مرتبط بأي مدينة، يرجى التواصل مع مدير المدينة أو مدير النظام.')
@@ -311,9 +417,10 @@ function shell() {
   root.innerHTML = `
     <header class="bar">
       <img src="icons/logo.png" alt="">
-      <div class="title">مراكز خدمات المواطنين<small>هيئة المجتمعات العمرانية الجديدة</small></div>
+      <div class="title">${APPS[APP] ? APPS[APP].title + ' · ' : ''}مراكز خدمات المواطنين<small>هيئة المجتمعات العمرانية الجديدة · <span class="slogan">نحو مدن ذكية ومستدامة</span></small></div>
       <div class="grow"></div>
-      ${S.cities.length > 1
+      ${'Notification' in window && Notification.permission === 'default' && ['teller', 'cityadmin', 'admin'].includes(S.user.role) ? '<button class="ntf" id="ntf">🔔 تفعيل الإشعارات</button>' : ''}
+      ${S.tab === 'dash' ? '' : S.cities.length > 1
         ? `<label class="who" for="city" style="margin:0">المدينة</label><select id="city" style="width:auto">${S.cities.map((c) => `<option value="${esc(c.id)}" ${c.id === S.cityId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
         : `<span class="who">${esc(S.cities[0].name)}</span>`}
       <span class="who">${esc(S.user.displayName || S.user.username)} · ${esc(S.user.roleName)}</span>
@@ -325,8 +432,11 @@ function shell() {
   if (city) city.onchange = () => { S.cityId = city.value; S.windowId = ''; keepPrefs(); shell(); };
   document.getElementById('out').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
   document.querySelectorAll('.tabs [data-t]').forEach((b) => b.onclick = () => { S.tab = b.dataset.t; save(); shell(); });
+  const nb = document.getElementById('ntf');
+  if (nb) nb.onclick = () => Notification.requestPermission().then(() => nb.remove()).catch(() => {});
   stopPoll();
-  ({ reception: showReception, teller: showTeller, manage: showManage, kiosk: showKiosk, report: showReport })[S.tab]();
+  ({ reception: showReception, teller: showTeller, manage: showManage, dash: showDash, kiosk: showKiosk, report: showReport })[S.tab]();
+  startEmergWatch();
 }
 function keepPrefs() { save(); store.set(KEY + '_prefs', { cityId: S.cityId, windowId: S.windowId }); }
 const cityName = () => (S.cities.find((c) => c.id === S.cityId) || {}).name || '';
@@ -566,7 +676,7 @@ async function pollQueue() {
   stopPoll();
   try {
     const r = await api('queue', { cityId: S.cityId, v: Q && Q.v });
-    if (!r.same) { Q = r; Q.skew = Date.now() - r.now; keepQueue(); renderTeller(); }
+    if (!r.same) { const old = Q; Q = r; Q.skew = Date.now() - r.now; keepQueue(); const n = emergNews(old); renderTeller(n.err, n.ok); }
   } catch (e) { if (!S) return; if (!Q) document.getElementById('main').innerHTML = alertBox(e.message); }
   if (S && S.tab === 'teller') pollTimer = setTimeout(pollQueue, document.hidden ? POLL_MS * 3 : POLL_MS);
 }
@@ -581,15 +691,23 @@ function staffNames(w) {
   return Object.values(x).sort((a, b) => b.at - a.at).map((v) => v.name);
 }
 function myWindow() { return Q && Q.windows.find((w) => w.id === S.windowId && w.active); }
-function visible(win) {
-  return Q.tickets.filter((t) => t.st === 'waiting' && (t.win ? t.win === win.id : (!win.serviceIds.length || win.serviceIds.includes(t.svc))));
+// خدمات الموظف على شباكه (لو مدير المدينة محددها)، وإلا خدمات الشباك
+function svcOf(win) {
+  const a = Q.assign;
+  return a && a.windowId === win.id && a.serviceIds && a.serviceIds.length ? a.serviceIds : win.serviceIds;
 }
+function visible(win) {
+  const sv = svcOf(win);
+  return Q.tickets.filter((t) => t.st === 'waiting' && (t.win ? t.win === win.id : (!sv.length || sv.includes(t.svc))));
+}
+const MAXC = () => (Q && Q.maxCalls) || 3;
 
 function renderTeller(msg, okMsg) {
   const main = document.getElementById('main');
   if (!main) return;
   const wins = Q.windows.filter((w) => w.active);
   if (!wins.length) { main.innerHTML = `<div class="panel">${alertBox('عفواً، لا توجد شبابيك مسجلة لهذه المدينة. يمكن لمدير المدينة إضافتها من "إدارة المدينة".')}</div>`; return; }
+  if (!S.windowId && Q.assign && Q.assign.windowId && !S.noAuto && wins.some((w) => w.id === Q.assign.windowId)) { S.windowId = Q.assign.windowId; keepPrefs(); }
   const win = myWindow();
   if (!win) {
     main.innerHTML = `
@@ -622,7 +740,8 @@ function renderTeller(msg, okMsg) {
       <section>
         <div class="panel now ${cur ? '' : 'empty'} ${brk ? 'onbreak' : ''}">
           <div class="row" style="align-items:center;margin-bottom:6px">
-            <div style="text-align:right"><b>${esc(win.name)}</b> <span class="wcount">في الانتظار <b>${arNum(list.length)}</b></span></div>
+            <div style="text-align:right"><b>${esc(win.name)}</b> <span class="wcount">في الانتظار <b>${arNum(list.length)}</b></span>
+              ${svcOf(win).length ? `<div class="mysvc">${Q.assign && Q.assign.windowId === win.id && Q.assign.serviceIds.length ? 'خدماتك المحددة من مدير المدينة:' : 'خدمات الشباك:'} ${svcOf(win).map((id) => { const x = (Q.services || []).find((v) => v.id === id); return `<span>${esc(x ? x.name : id)}</span>`; }).join('')}</div>` : ''}</div>
             <div style="flex:none;min-width:0"><button class="btn ghost small" id="chg">تغيير الشباك</button></div>
           </div>
           ${alertBox(msg)}${alertBox(okMsg, true)}
@@ -639,7 +758,8 @@ function renderTeller(msg, okMsg) {
           : cur ? `<span class="qno big">${esc(cur.q)}</span>
             <div class="svc">${esc(cur.svcName)}</div>
             <div class="meta">${[cur.name ? esc(cur.name) : '', cur.slot ? 'موعده ' + slotAr(cur.slot) : '', cur.from ? 'محوّل من ' + esc(cur.from) : ''].filter(Boolean).join(' · ')}</div>
-            <div class="calls">عدد مرات النداء <b id="ncalls">${arNum(cur.calls || 1)}</b></div>`
+            <div class="calls ${(cur.calls || 1) >= MAXC() ? 'max' : ''}">النداء <b id="ncalls">${arNum(cur.calls || 1)} من ${arNum(MAXC())}</b></div>
+            ${(cur.calls || 1) >= MAXC() ? `<div class="maxnote">تم النداء ${arNum(MAXC())} مرات. إذا لم يحضر العميل اضغط «لم يحضر»؛ يخرج من الدور وتُتاح له ${arNum(Q.graceMin || 5)} دقائق فقط للحضور وتسجيل نداء طارئ.</div>` : ''}`
           : `<div class="lbl" style="margin-top:14px">اضغط «التالي» لنداء ${esc(next.q)}</div>`}
           ${btnRow}
           <div class="auto" id="autoLine"></div>
@@ -647,7 +767,7 @@ function renderTeller(msg, okMsg) {
               <select id="xferTo" aria-label="تحويل لشباك"><option value="">تحويل لشباك تاني</option>${others.map((w) => `<option value="${esc(w.id)}" ${w.id === kept ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
               <button class="btn green" id="done">تم</button>
               <button class="btn ghost" id="xfer">تحويل</button>
-              <button class="btn red" id="noshow">لم يحضر</button>
+              <button class="btn red" id="noshow" ${(cur.calls || 1) < MAXC() ? 'disabled title="متاح بعد النداء الثالث"' : ''}>لم يحضر</button>
             </div>` : ''}
         </div>
         ${mates.length ? `<div class="panel mates" style="margin-top:18px">
@@ -666,7 +786,8 @@ function renderTeller(msg, okMsg) {
               <span class="wcount">في الانتظار <b>${arNum(visible(w).length)}</b></span></div>`; }).join('') || '<span class="hint">مفيش</span>'}</div>
         </div>
       </section>
-      <section class="panel">
+      <section>
+       <div class="panel">
         <h3>قائمة الانتظار (${arNum(list.length)})</h3>
         ${mates.length ? '<p class="hint" style="margin-top:-4px">قائمة مشتركة بينك وبين زملائك على نفس الشباك؛ الرقم الذي ينادي عليه أحدكم يختفي من عند الباقين.</p>' : ''}
         ${list.length ? `<ul class="wl">${list.map((t) => `
@@ -674,9 +795,11 @@ function renderTeller(msg, okMsg) {
             <div class="info">${esc(t.svcName)}<small>${t.slot ? 'موعده ' + slotAr(t.slot) + ' · ' : ''}${t.from ? `<span class="from">محوّل من ${esc(t.from)}</span> · ` : ''}${t.pulled ? '<span class="from">مسحوب للشباك</span> · ' : ''}وصل ${ago(now - t.in)}</small></div>
             <button class="btn ghost small" data-call="${esc(t.code)}" ${cur || brk ? 'disabled' : ''}>نداء</button></li>`).join('')}</ul>`
           : '<div class="empty-note">لا يوجد منتظرون لهذا الشباك حالياً.</div>'}
+       </div>
+       <div class="panel" style="margin-top:18px" id="todayP">${todayPanel(win)}</div>
       </section>
     </div>`;
-  document.getElementById('chg').onclick = () => { S.windowId = ''; keepPrefs(); renderTeller(); };
+  document.getElementById('chg').onclick = () => { S.windowId = ''; S.noAuto = true; keepPrefs(); renderTeller(); };
   const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = () => fn(b); };
   on('recall', (b) => run(b, 'tellerRecall', {}, 'تمت إعادة النداء على الشاشة'));
   recallCooldown(cur);
@@ -694,6 +817,8 @@ function renderTeller(msg, okMsg) {
     run(b, 'tellerTransfer', { toWindowId: to }, 'اتحوّل لـ ' + (Q.windows.find((w) => w.id === to) || {}).name);
   });
   main.querySelectorAll('[data-call]').forEach((b) => b.onclick = () => { grace = null; run(b, 'tellerCall', { code: b.dataset.call }); });
+  bindToday(win);
+  if (Date.now() - TD.at > 30000 && !TD.busy) loadTellerToday();
   startTellerTick(win);
 }
 
@@ -730,6 +855,7 @@ function startTellerTick(win) {
     }
     const tb = document.getElementById('tmBrk');
     if (tb) tb.textContent = mmss((now - Number(tb.dataset.at)) / 1000);
+    tickCountdowns(now);
     autoCall(win, now);
   };
   tick();
@@ -788,7 +914,8 @@ function recallCooldown(cur) {
   const tick = () => {
     const left = Math.ceil(RECALL_SEC - (Date.now() - (Q.skew || 0) - (cur.lastCall || cur.at || 0)) / 1000);
     if (!document.body.contains(btn)) return clearInterval(cdTimer);
-    if (left > 0) { btn.disabled = true; btn.textContent = 'نداء (' + arNum(left) + ')'; }
+    if ((cur.calls || 1) >= MAXC()) { btn.disabled = true; btn.textContent = 'نداء ' + arNum(MAXC()) + '/' + arNum(MAXC()); clearInterval(cdTimer); }
+    else if (left > 0) { btn.disabled = true; btn.textContent = 'نداء (' + arNum(left) + ')'; }
     else { btn.disabled = false; btn.textContent = 'نداء'; clearInterval(cdTimer); }
   };
   tick();
@@ -796,20 +923,298 @@ function recallCooldown(cur) {
 }
 
 async function run(btn, action, extra, okMsg) {
-  if (action === 'tellerFinish' && extra.result === 'noshow' && !confirm('متأكد إن المواطن محضرش؟ الرقم هيخرج من الطابور.')) return false;
+  if (action === 'tellerFinish' && extra.result === 'noshow' && !confirm('تأكيد «لم يحضر»: سيخرج الرقم من الدور، ويُتاح للعميل ' + (Q.graceMin || 5) + ' دقائق فقط للحضور وتسجيل نداء طارئ.')) return false;
   busy(btn);
   try {
     await api(action, Object.assign({ cityId: S.cityId, windowId: S.windowId }, extra));
     const r = await api('queue', { cityId: S.cityId });
     Q = r; Q.skew = Date.now() - r.now; keepQueue();
     renderTeller('', okMsg);
+    if (['tellerFinish', 'tellerNext', 'tellerTransfer', 'emergRequest'].includes(action)) loadTellerToday();
     return true;
   } catch (e) { idle(btn); renderTeller(e.message); return false; }
 }
 
+// ---------- سجل اليوم والنداء الطارئ (موظف الشباك) ----------
+// تم / تحويل / لم يحضر من سجل الشبابيك، و«في المهلة» من الطابور لحظياً: اللي خرجوا بعد ٣ نداءات وقدامهم ٥ دقايق
+let TD = { at: 0, data: null, f: 'grace', busy: false };
+const RES_AR = { attended: 'تم', transfer: 'تحويل', noshow: 'لم يحضر' };
+const EST_AR = { pending: 'بانتظار اعتماد مدير المدينة', approved: 'تم الاعتماد', rejected: 'مرفوض', expired: 'انتهت المدة' };
+const emOf = (code) => (Q.emerg || []).find((e) => e.code === code);
+function graceList() {
+  const now = Date.now() - (Q.skew || 0);
+  return (Q.grace || []).filter((g) => g.until > now - 60000).sort((a, b) => b.at - a.at);
+}
+function todayPanel(win) {
+  const L = (TD.data && TD.data.list) || [];
+  const G = graceList();
+  const counts = { grace: G.length, attended: L.filter((x) => x.result === 'attended').length, transfer: L.filter((x) => x.result === 'transfer').length, noshow: L.filter((x) => x.result === 'noshow').length };
+  const tabs = [['grace', 'في مهلة الـ ' + arNum(Q.graceMin || 5) + ' دقائق'], ['attended', 'تم'], ['transfer', 'تحويل'], ['noshow', 'لم يحضر']];
+  let body;
+  if (TD.f === 'grace') {
+    body = G.length ? `<ul class="wl tdl">${G.map((g) => { const e = emOf(g.code);
+      return `<li><span class="qno">${esc(g.q)}</span>
+        <div class="info">${esc(g.svcName)}<small>${esc(g.winName)} · ${esc(g.byName || '')} · متبقي <span class="cd" data-until="${g.until}"></span></small></div>
+        ${e ? `<span class="est ${e.st}">${EST_AR[e.st] || e.st}</span>` : `<button class="btn emg small" data-em="${esc(g.q)}" data-until="${g.until}">نداء طارئ</button>`}</li>`; }).join('')}</ul>`
+      : '<div class="empty-note">لا يوجد عملاء في مهلة الحضور حالياً.</div>';
+  } else if (!TD.data) {
+    body = '<div class="empty-note"><span class="spinner"></span></div>';
+  } else {
+    const rows = L.filter((x) => x.result === TD.f);
+    body = rows.length ? `<ul class="wl tdl">${rows.map((x) => `<li><span class="qno">${esc(x.q || x.code.split('-').slice(-2).join('-'))}</span>
+        <div class="info">${esc(x.serviceName)}<small>${esc(x.windowName)} · ${esc((x.endedAt || '').slice(11, 16))}${x.seconds && x.result === 'attended' ? ' · مدة الخدمة ' + dur(x.seconds) : ''}${x.calls > 1 ? ' · ' + arNum(x.calls) + ' نداءات' : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></div>
+        ${x.emerg ? `<span class="est ${x.emerg}">${EST_AR[x.emerg]}</span>` : `<span class="res ${x.result}">${RES_AR[x.result]}</span>`}</li>`).join('')}</ul>`
+      : '<div class="empty-note">لا يوجد.</div>';
+  }
+  return `<div class="td-head"><h3>عملائي اليوم</h3><button class="btn ghost small" id="tdR">تحديث</button></div>
+    <div class="filters" id="tdF">${tabs.map(([k, n]) => `<button data-f="${k}" aria-pressed="${TD.f === k}">${n} <b>${arNum(counts[k])}</b></button>`).join('')}</div>
+    ${body}
+    <form class="emf" id="emF"><input id="emN" placeholder="رقم العميل مثل A-07" aria-label="رقم العميل للنداء الطارئ" maxlength="20" autocomplete="off"><button class="btn emg">طلب نداء طارئ</button></form>
+    <p class="hint" style="margin:6px 0 0;font-size:13px">للعميل الذي تم النداء عليه ${arNum(MAXC())} مرات وعاد خلال ${arNum(Q.graceMin || 5)} دقائق من خروجه من الدور. يُرسل الطلب لمدير المدينة لاعتماده، ثم يعود الرقم لأول الدور على شباكك.</p>`;
+}
+function bindToday(win) {
+  const p = document.getElementById('todayP');
+  if (!p) return;
+  p.querySelectorAll('#tdF [data-f]').forEach((b) => b.onclick = () => { TD.f = b.dataset.f; p.innerHTML = todayPanel(win); bindToday(win); tickCountdowns(Date.now() - (Q.skew || 0)); });
+  document.getElementById('tdR').onclick = () => loadTellerToday(true);
+  const ask = (btn, number) => run(btn, 'emergRequest', { number }, 'تم إرسال طلب النداء الطارئ للرقم ' + number + ' إلى مدير المدينة لاعتماده');
+  p.querySelectorAll('[data-em]').forEach((b) => b.onclick = () => ask(b, b.dataset.em));
+  document.getElementById('emF').onsubmit = (e) => {
+    e.preventDefault();
+    const v = document.getElementById('emN').value.trim();
+    if (!v) return renderTeller('يرجى إدخال رقم العميل');
+    ask(e.target.querySelector('button'), v);
+  };
+}
+async function loadTellerToday(force) {
+  if (!S || S.tab !== 'teller' || !S.windowId || TD.busy) return;
+  TD.busy = true;
+  try { TD.data = await api('tellerToday', { windowId: S.windowId }); TD.at = Date.now(); }
+  catch (_) { TD.at = Date.now(); }
+  TD.busy = false;
+  const p = document.getElementById('todayP'); const win = Q && myWindow();
+  if (p && win) { p.innerHTML = todayPanel(win); bindToday(win); tickCountdowns(Date.now() - (Q.skew || 0)); }
+}
+function tickCountdowns(now) {
+  document.querySelectorAll('[data-until]').forEach((el) => {
+    const left = (Number(el.dataset.until) - now) / 1000;
+    if (el.tagName === 'BUTTON') { if (left <= 0) { el.disabled = true; el.textContent = 'انتهت المهلة'; } return; }
+    el.textContent = left > 0 ? mmss(left) : 'انتهت';
+    el.classList.toggle('out', left <= 0);
+  });
+}
+// قرار مدير المدينة على طلباتي: تنبيه للموظف
+function emergNews(old) {
+  const out = { ok: '', err: '' };
+  if (!old || !old.emerg) return out;
+  (Q.emerg || []).filter((e) => e.by === me()).forEach((e) => {
+    const was = old.emerg.find((x) => x.code === e.code);
+    if (!was || was.st === e.st || was.st !== 'pending') return;
+    if (e.st === 'approved') { out.ok = 'تم اعتماد النداء الطارئ للرقم ' + e.q + '، وأصبح أول الدور على شباكك'; notify('تم اعتماد النداء الطارئ', 'الرقم ' + e.q + ' أصبح أول الدور على ' + e.winName, 'em-' + e.code); buzz(1); }
+    else { out.err = 'تم رفض طلب النداء الطارئ للرقم ' + e.q; notify('رفض النداء الطارئ', 'الرقم ' + e.q, 'em-' + e.code); buzz(1); }
+  });
+  return out;
+}
+
+// ---------- الإشعارات والاهتزاز ----------
+async function notify(title, body, tag) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const opt = { body, tag, renotify: true, requireInteraction: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', dir: 'rtl', lang: 'ar', vibrate: [400, 200, 400, 200, 800] };
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.showNotification(title, opt); else new Notification(title, opt);
+  } catch (_) {}
+}
+let actx = null;
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25].forEach((d) => {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.25, actx.currentTime + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d + 0.2);
+      o.start(actx.currentTime + d); o.stop(actx.currentTime + d + 0.22);
+    });
+  } catch (_) {}
+}
+let buzzTimer = null;
+// once: مرة واحدة. غير كده بيفضل يهتز ويصفّر كل ٤ ثواني لحد stopBuzz
+function buzz(once) {
+  const go = () => { try { navigator.vibrate && navigator.vibrate([400, 200, 400, 200, 800]); } catch (_) {} beep(); };
+  go();
+  if (once) return;
+  clearInterval(buzzTimer);
+  buzzTimer = setInterval(go, 4000);
+}
+function stopBuzz() { clearInterval(buzzTimer); buzzTimer = null; try { navigator.vibrate && navigator.vibrate(0); } catch (_) {} }
+
+// ---------- اعتماد النداء الطارئ (مدير المدينة) ----------
+// شريط ثابت فوق أي تبويب: الطلب الجديد بيعمل إشعار واهتزاز وصوت لحد ما المدير يعتمد أو يرفض أو يكتم التنبيه
+let EM = { timer: null, seen: {}, muted: {}, list: [], skew: 0, city: '' };
+function emBar() {
+  let el = document.getElementById('emBar');
+  if (!el) { el = document.createElement('div'); el.id = 'emBar'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', 'طلبات النداء الطارئ'); document.body.appendChild(el); }
+  return el;
+}
+function startEmergWatch() {
+  clearTimeout(EM.timer);
+  if (!S || !['cityadmin', 'admin'].includes(S.user.role) || APP === 'dash' || !S.cityId) { emBar().innerHTML = ''; stopBuzz(); return; }
+  if (EM.city !== S.cityId) { EM.city = S.cityId; EM.list = []; }
+  const poll = async () => {
+    if (!S || EM.city !== S.cityId) return;
+    try { const r = await api('emergList', { cityId: S.cityId }); EM.list = r.list; EM.skew = Date.now() - r.now; EM.approveMin = r.approveMin; renderEmBar(); }
+    catch (_) {}
+    EM.timer = setTimeout(poll, document.hidden ? 20000 : 8000);
+  };
+  poll();
+}
+function renderEmBar() {
+  const el = emBar();
+  const now = Date.now() - EM.skew;
+  const pend = EM.list.filter((e) => e.st === 'pending' && now - e.at < (EM.approveMin || 10) * 60000);
+  const fresh = pend.filter((e) => !EM.seen[e.code]);
+  fresh.forEach((e) => { EM.seen[e.code] = 1; notify('طلب نداء طارئ · ' + e.q, (e.svcName || '') + ' · ' + e.winName + ' · ' + e.byName, 'em-' + e.code); });
+  const ringing = pend.some((e) => !EM.muted[e.code]);
+  if (ringing && !buzzTimer) buzz(); else if (!ringing) stopBuzz();
+  el.innerHTML = pend.map((e) => `<div class="emcard ${EM.muted[e.code] ? '' : 'ring'}" role="alert">
+      <span class="qno">${esc(e.q)}</span>
+      <div class="info"><b>طلب نداء طارئ</b>${esc(e.svcName || '')} · ${esc(e.winName)} · طلب ${esc(e.byName)}<br>
+        <small>متبقي على انتهاء مدة الاعتماد <span class="cd" data-until="${e.at + (EM.approveMin || 10) * 60000 + EM.skew}"></span></small></div>
+      <div class="acts2"><button class="btn green small" data-ok="${esc(e.code)}">اعتماد</button><button class="btn red small" data-no="${esc(e.code)}">رفض</button>
+        ${EM.muted[e.code] ? '' : `<button class="btn ghost small" data-mute="${esc(e.code)}">كتم التنبيه</button>`}</div></div>`).join('');
+  tickCountdowns(Date.now());
+  const decide = async (b, code, approve) => {
+    busy(b);
+    try { const r = await api('emergDecide', { cityId: S.cityId, code, approve }); EM.muted[code] = 1; EM.list = EM.list.map((x) => (x.code === code ? Object.assign(x, { st: r.st }) : x)); renderEmBar(); flash(approve ? 'تم اعتماد النداء الطارئ للرقم ' + (r.q || '') + ' وأصبح أول الدور على ' + (r.winName || 'الشباك') : 'تم رفض طلب النداء الطارئ'); }
+    catch (err) { idle(b); flash(err.message, true); startEmergWatch(); }
+  };
+  el.querySelectorAll('[data-ok]').forEach((b) => b.onclick = () => decide(b, b.dataset.ok, true));
+  el.querySelectorAll('[data-no]').forEach((b) => b.onclick = () => decide(b, b.dataset.no, false));
+  el.querySelectorAll('[data-mute]').forEach((b) => b.onclick = () => { EM.muted[b.dataset.mute] = 1; renderEmBar(); });
+}
+setInterval(() => { if (document.getElementById('emBar') && document.getElementById('emBar').children.length) tickCountdowns(Date.now()); }, 1000);
+function flash(m, bad) {
+  const el = emBar();
+  const d = document.createElement('div');
+  d.className = 'emcard'; d.style.borderColor = bad ? 'var(--danger)' : 'var(--accent)'; d.setAttribute('role', 'status');
+  d.innerHTML = `<div class="info"><b>${esc(m)}</b></div>`;
+  el.appendChild(d);
+  setTimeout(() => d.remove(), 5000);
+}
+
+// ---------- لوحات المعلومات ----------
+// مدير مركز المعلومات / رئيس الجهاز: الخدمات المقدمة، الشبابيك، متوسط وقت الخدمة لكل شباك، ومعدل استجابة النداء
+let D = { cityId: 'all', from: '', to: '', data: null };
+const pctCls = (v) => (v === null || v === undefined ? '' : v >= 85 ? 'hi' : v >= 70 ? 'mid' : 'lo');
+const pctTxt = (v) => (v === null || v === undefined ? '—' : arNum(String(v).replace('.', '٫')) + '٪');
+const durM = (s) => (s === null || s === undefined ? '—' : dur(s));
+function showDash() {
+  const today = cairoToday();
+  if (!D.to) { D.from = today; D.to = today; }
+  const cities = S.cities;
+  if (D.cityId !== 'all' && !cities.some((c) => c.id === D.cityId)) D.cityId = 'all';
+  document.getElementById('main').innerHTML = `
+    <div class="dhead"><h2>لوحات المعلومات · مراكز خدمات المواطنين</h2><small>نحو مدن ذكية ومستدامة</small></div>
+    <form class="dfil" id="dF">
+      <div><label for="dC">المدينة</label><select id="dC">${cities.length > 1 ? `<option value="all">كل المدن (${arNum(cities.length)})</option>` : ''}${cities.map((c) => `<option value="${esc(c.id)}" ${c.id === D.cityId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div><label for="dFrom">من</label><input type="date" id="dFrom" value="${D.from}" max="${today}"></div>
+      <div><label for="dTo">إلى</label><input type="date" id="dTo" value="${D.to}" max="${today}"></div>
+      <div class="quick"><button type="button" class="btn ghost small" data-q="0">اليوم</button><button type="button" class="btn ghost small" data-q="6">٧ أيام</button><button type="button" class="btn ghost small" data-q="29">٣٠ يوماً</button></div>
+      <div style="flex:none;min-width:0"><button class="btn">عرض</button></div>
+      <div style="flex:none;min-width:0"><button type="button" class="btn ghost" id="dX">تصدير Excel</button></div>
+    </form>
+    <div id="dB"><div class="empty-note"><span class="spinner"></span> جاري تحميل الإحصائيات</div></div>`;
+  if (cities.length === 1) D.cityId = cities[0].id;
+  const f = document.getElementById('dF');
+  f.onsubmit = (e) => { e.preventDefault(); D.cityId = document.getElementById('dC').value; D.from = document.getElementById('dFrom').value; D.to = document.getElementById('dTo').value; loadDash(); };
+  f.querySelectorAll('[data-q]').forEach((b) => b.onclick = () => {
+    const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - Number(b.dataset.q));
+    document.getElementById('dFrom').value = d.toISOString().slice(0, 10); document.getElementById('dTo').value = today; f.requestSubmit();
+  });
+  document.getElementById('dX').onclick = (e) => exportDash(e.currentTarget);
+  loadDash();
+}
+async function loadDash() {
+  stopPoll();
+  const body = document.getElementById('dB');
+  if (!body) return;
+  try { D.data = await api('dashboard', { cityId: D.cityId, from: D.from, to: D.to }); renderDash(); }
+  catch (e) { if (document.getElementById('dB')) document.getElementById('dB').innerHTML = alertBox(e.message); }
+  if (S && S.tab === 'dash' && D.to === cairoToday()) pollTimer = setTimeout(loadDash, 60000);
+}
+function renderDash() {
+  const d = D.data; const T = d.totals; const body = document.getElementById('dB');
+  if (!body) return;
+  const multi = d.perCity.length > 1;
+  const kpi = (cls, label, val, sub) => `<div class="kpi ${cls}"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
+  const maxS = Math.max(1, ...d.services.map((x) => x.served));
+  const maxW = Math.max(1, ...d.windows.map((x) => x.served));
+  const bar = (v, max, color) => `<div class="barcell"><i style="width:${Math.round(100 * v / max)}%;${color ? 'background:' + color : ''}"></i><b>${arNum(v)}</b></div>`;
+  const hrs = []; for (let h = 8; h <= 16; h++) hrs.push({ h, served: (d.byHour.find((x) => x.h === h) || {}).served || 0 });
+  d.byHour.forEach((x) => { if (!hrs.some((y) => y.h === x.h)) hrs.push(x); }); hrs.sort((a, b) => a.h - b.h);
+  const maxH = Math.max(1, ...hrs.map((x) => x.served));
+  const maxD = Math.max(1, ...d.byDay.map((x) => x.served));
+  const period = d.from === d.to ? 'يوم ' + arNum(d.from.split('-').reverse().join('/')) : 'من ' + arNum(d.from.split('-').reverse().join('/')) + ' إلى ' + arNum(d.to.split('-').reverse().join('/'));
+  body.innerHTML = `
+    ${d.live.length ? `<h3>الوضع الآن ${D.to === cairoToday() ? '<small class="hint" style="font-weight:400">· يتحدث كل دقيقة</small>' : ''}</h3>
+    <div class="live">${d.live.map((c) => `<div class="lc"><h4><i></i>${esc(c.cityName)}</h4><div class="g">
+      <div>في الانتظار<b>${arNum(c.waiting)}</b></div><div>عند الشبابيك<b>${arNum(c.serving)}</b></div><div>شبابيك تعمل<b>${arNum(c.openWindows)}/${arNum(c.totalWindows)}</b></div>
+      <div>في مهلة الحضور<b>${arNum(c.grace)}</b></div><div class="${c.emergPending ? 'warn' : ''}">نداء طارئ معلّق<b>${arNum(c.emergPending)}</b></div><div>في راحة<b>${arNum(c.onBreak)}</b></div></div></div>`).join('')}</div>` : ''}
+    <h3>${period}</h3>
+    <div class="kpis">
+      ${kpi('g', 'الخدمات المقدمة', arNum(T.served), 'من ' + arNum(T.checkedIn) + ' حضور')}
+      ${kpi('n', 'متوسط وقت الخدمة', durM(T.avgSec), 'دقيقة:ثانية')}
+      ${kpi('n', 'متوسط وقت الانتظار', durM(T.avgWaitSec), 'من الحضور حتى النداء')}
+      ${kpi('', 'معدل استجابة النداء', `<span class="pct ${pctCls(T.response)}">${pctTxt(T.response)}</span>`, 'حضروا بعد النداء من إجمالي المنادى عليهم')}
+      ${kpi('', 'الاستجابة من أول نداء', `<span class="pct ${pctCls(T.firstCall)}">${pctTxt(T.firstCall)}</span>`, 'متوسط ' + (T.avgCalls ? arNum(T.avgCalls) : '—') + ' نداء لكل عميل')}
+      ${kpi('c', 'لم يحضر', arNum(T.noshow), arNum(T.emergency) + ' نداء طارئ معتمد')}
+      ${kpi('', 'التحويلات بين الشبابيك', arNum(T.transfer))}
+      ${kpi('g', 'رضا العملاء', T.rating ? arNum(T.rating) + ' / ٥' : '—', arNum(T.ratingN) + ' تقييم')}
+      ${kpi('n', 'إجمالي الحجوزات', arNum(T.booked), arNum(T.cancelled) + ' ملغي · ' + arNum(T.late) + ' ملغي للتأخير' + (T.pending ? ' · ' + arNum(T.pending) + ' لم يحضر بعد' : ''))}
+    </div>
+    ${multi ? `<section class="panel" style="margin-bottom:16px"><h3>المدن</h3><div class="scroll"><table class="tbl"><thead><tr><th>المدينة</th><th>الخدمات المقدمة</th><th class="num">لم يحضر</th><th class="num">متوسط وقت الخدمة</th><th class="num">استجابة النداء</th><th class="num">من أول نداء</th></tr></thead><tbody>
+      ${d.perCity.map((c) => `<tr><td>${esc(c.cityName)}</td><td>${bar(c.served, Math.max(1, ...d.perCity.map((x) => x.served)), 'var(--accent)')}</td><td class="num">${arNum(c.noshow)}</td><td class="num">${durM(c.avgSec)}</td><td class="num"><span class="pct ${pctCls(c.response)}">${pctTxt(c.response)}</span></td><td class="num">${pctTxt(c.firstCall)}</td></tr>`).join('')}
+      </tbody></table></div></section>` : ''}
+    <div class="dgrid">
+      <section class="panel"><h3>الخدمات المقدمة</h3>
+        ${d.services.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>الخدمة</th><th>تمت</th><th class="num">لم يحضر</th><th class="num">تحويل</th><th class="num">متوسط الوقت</th><th class="num">الاستجابة</th></tr></thead><tbody>
+        ${d.services.map((x) => `<tr><td>${esc(x.name)}</td><td>${bar(x.served, maxS, 'var(--accent)')}</td><td class="num">${arNum(x.noshow)}</td><td class="num">${arNum(x.transfer)}</td><td class="num">${durM(x.avgSec)}</td><td class="num"><span class="pct ${pctCls(x.response)}">${pctTxt(x.response)}</span></td></tr>`).join('')}
+        </tbody></table></div>` : '<div class="empty-note">لا توجد خدمات مقدمة في هذه الفترة.</div>'}</section>
+      <section class="panel"><h3>الخدمات المقدمة حسب الساعة</h3>
+        <div class="hours">${hrs.map((x) => `<div class="h"><b>${x.served ? arNum(x.served) : ''}</b><i style="height:${Math.round(100 * x.served / maxH)}%"></i>${arNum(x.h > 12 ? x.h - 12 : x.h)}${x.h >= 12 ? 'م' : 'ص'}</div>`).join('')}</div></section>
+    </div>
+    <section class="panel" style="margin-bottom:16px"><h3>الشبابيك</h3>
+      <p class="hint">متوسط وقت الخدمة من نداء العميل حتى إنهاء خدمته. معدل استجابة النداء = من حضر بعد النداء ÷ (من حضر + من لم يحضر).</p>
+      ${d.windows.length ? `<div class="scroll" style="max-height:none"><table class="tbl"><thead><tr>${multi ? '<th>المدينة</th>' : ''}<th>الشباك</th><th>الموظفون</th><th>تمت</th><th class="num">لم يحضر</th><th class="num">تحويل</th><th class="num">متوسط وقت الخدمة</th><th class="num">استجابة النداء</th><th class="num">من أول نداء</th><th class="num">متوسط النداءات</th></tr></thead><tbody>
+      ${d.windows.map((w) => `<tr>${multi ? `<td>${esc(w.cityName)}</td>` : ''}<td><b>${esc(w.name)}</b></td><td><small>${esc(w.staff.join('، '))}</small></td><td>${bar(w.served, maxW)}</td><td class="num">${arNum(w.noshow)}</td><td class="num">${arNum(w.transfer)}</td><td class="num">${durM(w.avgSec)}</td><td class="num"><span class="pct ${pctCls(w.response)}">${pctTxt(w.response)}</span></td><td class="num">${pctTxt(w.firstCall)}</td><td class="num">${w.avgCalls ? arNum(w.avgCalls) : '—'}</td></tr>`).join('')}
+      </tbody></table></div>` : '<div class="empty-note">لا توجد بيانات للشبابيك في هذه الفترة.</div>'}
+    </section>
+    ${d.byDay.length > 1 ? `<section class="panel"><h3>الخدمات المقدمة يومياً</h3>
+      <div class="hours days">${d.byDay.map((x) => `<div class="h" title="${esc(x.date)}"><b>${arNum(x.served)}</b><i style="height:${Math.round(100 * x.served / maxD)}%"></i>${arNum(x.date.slice(8))}/${arNum(x.date.slice(5, 7))}</div>`).join('')}</div></section>` : ''}`;
+}
+async function exportDash(btn) {
+  if (!D.data) return;
+  busy(btn);
+  try {
+    await loadXlsx();
+    const d = D.data; const wb = XLSX.utils.book_new();
+    const m = (s) => (s === null || s === undefined ? '' : Math.round(s / 6) / 10);
+    const T = d.totals;
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['المؤشر', 'القيمة'], ['من', d.from], ['إلى', d.to], ['الخدمات المقدمة', T.served], ['لم يحضر', T.noshow], ['تحويل', T.transfer],
+      ['متوسط وقت الخدمة (دقيقة)', m(T.avgSec)], ['متوسط وقت الانتظار (دقيقة)', m(T.avgWaitSec)], ['معدل استجابة النداء ٪', T.response], ['الاستجابة من أول نداء ٪', T.firstCall],
+      ['نداءات طارئة', T.emergency], ['إجمالي الحجوزات', T.booked], ['رضا العملاء', T.rating]]), 'ملخص');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.services.map((x) => ({ 'الخدمة': x.name, 'تمت': x.served, 'لم يحضر': x.noshow, 'تحويل': x.transfer, 'متوسط الوقت (دقيقة)': m(x.avgSec), 'استجابة النداء ٪': x.response }))), 'الخدمات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(d.windows.map((w) => ({ 'المدينة': w.cityName, 'الشباك': w.name, 'الموظفون': w.staff.join('، '), 'تمت': w.served, 'لم يحضر': w.noshow, 'تحويل': w.transfer, 'متوسط وقت الخدمة (دقيقة)': m(w.avgSec), 'استجابة النداء ٪': w.response, 'من أول نداء ٪': w.firstCall, 'متوسط النداءات': w.avgCalls }))), 'الشبابيك');
+    wb.Workbook = { Views: [{ RTL: true }] };
+    XLSX.writeFile(wb, 'لوحات-المعلومات-' + d.from + '-' + d.to + '.xlsx');
+  } catch (e) { flash(e.message, true); }
+  idle(btn);
+}
+
 // ---------- إدارة المدينة ----------
 let A = null;
-const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', cityadmin: 'مدير مدينة' };
+const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', cityadmin: 'مدير مدينة', dash: 'لوحات المعلومات (مدير مركز المعلومات / رئيس الجهاز)' };
 
 // ---------- تقرير موظفي الشبابيك (للأدمن العام بس) ----------
 // زمن الخدمة: من "نداء الرقم التالي" لحد "تم". الفاصل: من "تم" لحد النداء اللي بعده لنفس الموظف
@@ -969,7 +1374,10 @@ async function showManage(msg, okMsg) {
   try { A = await api('cityAdmin', { cityId: S.cityId }); }
   catch (e) { main.innerHTML = alertBox(e.message); return; }
   const displayUrl = new URL('display.html#' + S.cityId, location.href).href;
-  const roles = Object.entries(ROLE_OPTS).filter(([r]) => r !== 'cityadmin' || S.user.role === 'admin');
+  const roles = Object.entries(ROLE_OPTS).filter(([r]) => !['cityadmin', 'dash'].includes(r) || S.user.role === 'admin');
+  const winName = (id) => (A.windows.find((w) => w.id === id) || {}).name || '';
+  const svcName = (id) => (A.services.find((x) => x.id === id) || {}).name || id;
+  const asgText = (a) => (a && a.windowId ? '🪟 ' + esc(winName(a.windowId)) + ' · ' + (a.serviceIds.length ? esc(a.serviceIds.map(svcName).join('، ')) : 'خدمات الشباك') : 'لم يُحدَّد شباك');
   main.innerHTML = `
     ${alertBox(msg)}${alertBox(okMsg, true)}
     <section class="panel" style="margin-bottom:18px">
@@ -1003,7 +1411,7 @@ async function showManage(msg, okMsg) {
       </section>
       <section class="panel">
         <h2>حسابات الموظفين</h2>
-        <p class="hint">كل موظف بحساب باسمه، علشان كل حجز يتسجل مين اللي خدمه.</p>
+        <p class="hint">كل موظف بحساب باسمه، علشان كل حجز يتسجل مين اللي خدمه. لموظف الشباك: حدد شباكه والخدمات التي يعمل عليها، فيظهر له في التطبيق عملاء هذه الخدمات فقط.</p>
         <form id="uf">
           <div class="row">
             <div><label for="un">اسم المستخدم</label><input id="un" dir="auto" maxlength="30" autocapitalize="none" placeholder="ahmed.ob أو أحمد محمد" required></div>
@@ -1013,17 +1421,26 @@ async function showManage(msg, okMsg) {
             <div><label for="rl">الدور</label><select id="rl">${roles.map(([r, n]) => `<option value="${r}">${n}</option>`).join('')}</select></div>
             <div><label for="pw">كلمة السر</label><input class="ltr" id="pw" type="text" autocomplete="new-password" placeholder="6 حروف على الأقل"></div>
           </div>
+          <div id="dcWrap" hidden style="margin-top:10px"><label>المدن المتاحة لصاحب الحساب</label>
+            <div class="chips" id="dcities">${S.cities.map((c) => `<button type="button" class="chip" data-c="${esc(c.id)}" aria-pressed="${c.id === S.cityId}">${esc(c.name)}</button>`).join('')}</div>
+            <p class="hint" style="margin:6px 0 0;font-size:13px">رئيس الجهاز: مدينته فقط. مدير مركز المعلومات: يمكن اختيار عدة مدن أو كلها.</p></div>
           <button class="btn wide" style="margin-top:12px" id="us">إضافة الموظف</button>
         </form>
         <div class="scroll" style="margin-top:16px">
           <table class="tbl"><thead><tr><th>المستخدم</th><th>الدور</th><th>الحالة</th><th></th></tr></thead><tbody>
           ${A.users.map((u) => `<tr>
-            <td><bdi>${esc(u.username)}</bdi><br><small class="hint">${esc(u.displayName)}</small></td>
+            <td><bdi>${esc(u.username)}</bdi><br><small class="hint">${esc(u.displayName)}</small>${u.role === 'teller' ? `<div class="asg-now">${asgText(u.assign)}</div><button class="btn gold small" data-as="${esc(u.username)}" style="margin-top:4px">الشباك والخدمات</button>` : ''}</td>
             <td>${esc(ROLE_OPTS[u.role] || u.role)}</td>
             <td>${u.active ? 'شغال' : '<span class="tag noshow">موقوف</span>'}</td>
             <td style="white-space:nowrap">${u.username === S.user.username ? '' : `
               <button class="btn ghost small" data-pw="${esc(u.username)}">كلمة سر جديدة</button>
-              <button class="btn ghost small" data-tg="${esc(u.username)}">${u.active ? 'إيقاف' : 'تشغيل'}</button>`}</td></tr>`).join('')}
+              <button class="btn ghost small" data-tg="${esc(u.username)}">${u.active ? 'إيقاف' : 'تشغيل'}</button>`}</td></tr>
+            ${u.role === 'teller' ? `<tr class="asg" data-u="${esc(u.username)}" hidden><td colspan="4"><div class="asg-box">
+              <label style="margin:0">شباك ${esc(u.displayName || u.username)}</label>
+              <select class="aw"><option value="">بدون شباك محدد (يختار بنفسه)</option>${A.windows.filter((w) => w.active).map((w) => `<option value="${esc(w.id)}" ${u.assign && u.assign.windowId === w.id ? 'selected' : ''}>${esc(w.name)}</option>`).join('')}</select>
+              <label style="margin:0">الخدمات التي يعمل عليها <small class="hint">(بدون اختيار = كل خدمات الشباك)</small></label>
+              <div class="chips">${A.services.map((x) => `<button type="button" class="chip" data-s="${esc(x.id)}" aria-pressed="${!!(u.assign && u.assign.serviceIds.includes(x.id))}">${esc(x.code)} · ${esc(x.name)}</button>`).join('')}</div>
+              <div><button class="btn small asv">حفظ التوزيع</button></div></div></td></tr>` : ''}`).join('')}
           </tbody></table>
         </div>
       </section>
@@ -1072,9 +1489,11 @@ async function showManage(msg, okMsg) {
   document.getElementById('uf').onsubmit = async (e) => {
     e.preventDefault();
     const btn = document.getElementById('us'); busy(btn, 'جاري الإضافة');
+    const role = document.getElementById('rl').value;
+    const picked = [...document.querySelectorAll('#dcities .chip[aria-pressed="true"]')].map((c) => c.dataset.c);
     const user = {
       isNew: true, username: document.getElementById('un').value.trim().toLowerCase(), displayName: document.getElementById('dn').value.trim(),
-      role: document.getElementById('rl').value, password: document.getElementById('pw').value, cities: [S.cityId],
+      role, password: document.getElementById('pw').value, cities: role === 'dash' && picked.length ? picked : [S.cityId],
     };
     try { await api('saveUser', { user }); showManage('', 'اتضاف ' + user.username + '. ابعتله اسم المستخدم وكلمة السر.'); }
     catch (err) { idle(btn); showManage(err.message); }
@@ -1082,12 +1501,24 @@ async function showManage(msg, okMsg) {
   const findU = (n) => A.users.find((u) => u.username === n);
   const saveU = async (btn, u, extra, ok) => {
     busy(btn);
-    try { await api('saveUser', { user: Object.assign({ username: u.username, displayName: u.displayName, role: u.role, active: u.active, cities: [S.cityId] }, extra) }); showManage('', ok); }
+    try { await api('saveUser', { user: Object.assign({ username: u.username, displayName: u.displayName, role: u.role, active: u.active, cities: u.cities && u.cities.length ? u.cities : [S.cityId] }, extra) }); showManage('', ok); }
     catch (err) { idle(btn); showManage(err.message); }
   };
   main.querySelectorAll('[data-pw]').forEach((b) => b.onclick = () => {
     const pw = prompt('كلمة السر الجديدة لـ ' + b.dataset.pw + ' (6 حروف على الأقل)');
     if (pw) saveU(b, findU(b.dataset.pw), { password: pw }, 'اتغيرت كلمة السر');
+  });
+  const rl = document.getElementById('rl');
+  rl.onchange = () => { document.getElementById('dcWrap').hidden = rl.value !== 'dash'; };
+  main.querySelectorAll('[data-as]').forEach((b) => b.onclick = () => { const tr = main.querySelector(`tr.asg[data-u="${b.dataset.as}"]`); tr.hidden = !tr.hidden; });
+  main.querySelectorAll('tr.asg').forEach((tr) => {
+    tr.querySelector('.asv').onclick = async (e) => {
+      const btn = e.currentTarget; busy(btn);
+      const body = { cityId: S.cityId, username: tr.dataset.u, windowId: tr.querySelector('.aw').value,
+        serviceIds: [...tr.querySelectorAll('.chip[aria-pressed="true"]')].map((c) => c.dataset.s) };
+      try { await api('saveAssign', body); showManage('', 'تم حفظ توزيع ' + tr.dataset.u + (body.windowId ? ' على ' + winName(body.windowId) : '')); }
+      catch (err) { idle(btn); showManage(err.message); }
+    };
   });
   main.querySelectorAll('[data-tg]').forEach((b) => b.onclick = () => {
     const u = findU(b.dataset.tg);
@@ -1178,6 +1609,10 @@ if (S && S.token) {
 } else showLogin();
 </script>
 <div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة · جميع الحقوق محفوظة</span></div>
-<script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });</script>
+<script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
 </body>
 </html>

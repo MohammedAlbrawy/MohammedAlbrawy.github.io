@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E3A55">
+<meta name="theme-color" content="#0B2550">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -17,38 +17,45 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
 <style>
   /* ===== ألوان الهوية: غيّرها هنا بس ===== */
+  /* الهوية البصرية: من غلاف الهيئة — كحلي ليلي، دهبي، أخضر الورقة، ونحاسي الترس */
   :root {
-    --paper: #F5F4EF;
+    --paper: #F4F2EC;
     --surface: #FFFFFF;
-    --ink: #10222F;
-    --ink-2: #5A6670;
-    --line: #DED9CC;
-    --brand: #0E3A55;       /* كحلي مركز المعلومات */
+    --ink: #0D1B33;
+    --ink-2: #55617A;
+    --line: #DCD6C6;
+    --brand: #0E2F63;       /* كحلي الغلاف */
     --brand-ink: #FFFFFF;
-    --brand-soft: #E6EDF2;
-    --accent: #3B7A24;      /* أخضر الهيئة */
-    --accent-soft: #E7F1E1;
-    --gold: #C4952F;        /* دهبي الهيئة */
-    --gold-soft: #F6ECD5;
+    --brand-soft: #E5EBF5;
+    --accent: #3F7A22;      /* أخضر الورقة */
+    --accent-soft: #E6F0DD;
+    --gold: #B8862A;        /* دهبي الشعار */
+    --gold-soft: #F7EBD0;
+    --copper: #B5623A;      /* نحاسي الترس */
     --danger: #A8322B;
     --danger-soft: #F6E4E2;
     --focus: #2F6FDB;
+    --navy-1: #061731;
+    --navy-2: #0E2F63;
+    --gold-grad: linear-gradient(90deg, #B4801C, #F0C35A 50%, #B4801C);
+    --skyline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='600' height='60' viewBox='0 0 600 60'%3E%3Cg fill='%23FFFFFF' fill-opacity='.07'%3E%3Crect x='0' y='30' width='34' height='30'/%3E%3Crect x='38' y='14' width='26' height='46'/%3E%3Crect x='68' y='36' width='40' height='24'/%3E%3Crect x='112' y='6' width='30' height='54'/%3E%3Crect x='146' y='26' width='44' height='34'/%3E%3Crect x='194' y='18' width='24' height='42'/%3E%3Crect x='222' y='40' width='50' height='20'/%3E%3Crect x='276' y='10' width='34' height='50'/%3E%3Crect x='314' y='32' width='30' height='28'/%3E%3Crect x='348' y='20' width='46' height='40'/%3E%3Crect x='398' y='4' width='28' height='56'/%3E%3Crect x='430' y='34' width='38' height='26'/%3E%3Crect x='472' y='22' width='30' height='38'/%3E%3Crect x='506' y='12' width='40' height='48'/%3E%3Crect x='550' y='36' width='50' height='24'/%3E%3C/g%3E%3C/svg%3E");
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #0A1720;
-      --surface: #11232F;
-      --ink: #EAF0F3;
-      --ink-2: #A3B2BC;
-      --line: #24394A;
-      --brand: #7FB3D3;
-      --brand-ink: #06202F;
-      --brand-soft: #16334A;
-      --accent: #78BF5A;
-      --accent-soft: #1A3320;
-      --gold: #E2B656;
-      --gold-soft: #3A2F16;
+      --paper: #06142A;
+      --surface: #0C1F3D;
+      --ink: #EEF2F8;
+      --ink-2: #A5B2C8;
+      --line: #1F3356;
+      --brand: #8FB3E8;
+      --brand-ink: #061430;
+      --brand-soft: #15305A;
+      --accent: #7DBE57;
+      --accent-soft: #17311B;
+      --gold: #E8B24A;
+      --gold-soft: #3A2E14;
+      --copper: #E08A5C;
       --danger: #F08C84;
       --danger-soft: #3A1F1F;
       --focus: #8DB6F5;
@@ -70,15 +77,15 @@
   svg.i { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
   /* ===== الهيدر ===== */
-  .topbar { background: var(--surface); border-bottom: 3px solid var(--gold); }
+  .topbar { background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(135deg, var(--navy-1), var(--navy-2)); border-bottom: 3px solid transparent; border-image: var(--gold-grad) 1; color: #fff; }
   .topbar .in { max-width: 520px; margin: 0 auto; padding: 12px 18px; display: flex; align-items: center; gap: 12px; }
   .logo { width: 46px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 10px; overflow: hidden; background: #fff; padding: 3px; }
   .logo img { width: 100%; height: 100%; object-fit: contain; }
   .logo .mark { width: 100%; height: 100%; background: var(--brand); color: var(--brand-ink); display: grid; place-items: center; }
   .org { line-height: 1.3; min-width: 0; }
-  .org b { display: block; font-size: 16px; color: var(--brand); }
-  @media (prefers-color-scheme: dark) { .org b { color: var(--ink); } }
-  .org span { font-size: 13px; color: var(--ink-2); }
+  .org b { display: block; font-size: 16px; color: #fff; }
+  .org span { font-size: 13px; color: #C8D3E6; }
+  .org span.slogan { display: block; color: #E8B24A; font-weight: 500; font-size: 12.5px; }
 
   .wrap { max-width: 520px; margin: 0 auto; padding: 20px 18px calc(96px + env(safe-area-inset-bottom, 0px)); }
   h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.35; }
@@ -97,7 +104,7 @@
   /* ===== بطاقة الحجز في الرئيسية ===== */
   .hero { display: flex; align-items: center; gap: 14px; width: 100%; text-align: right; border: 0; border-inline-start: 5px solid var(--gold); cursor: pointer; border-radius: 16px; padding: 20px 18px; background: var(--brand); color: var(--brand-ink); }
   .hero .ic { width: 52px; height: 52px; border-radius: 14px; background: var(--gold); color: #fff; display: grid; place-items: center; flex: none; }
-  @media (prefers-color-scheme: dark) { .hero { background: #164764; color: #fff; } }
+  @media (prefers-color-scheme: dark) { .hero { background: var(--navy-2); color: #fff; } }
   .hero .ic svg { width: 28px; height: 28px; }
   .hero b { display: block; font-size: 19px; line-height: 1.35; }
   .hero span { font-size: 14px; opacity: .9; }
@@ -185,16 +192,16 @@
   .home-big { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; width: 100%;
     min-height: calc(100vh - 330px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: calc(100dvh - 330px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     border: 0; border-bottom: 6px solid var(--gold); border-radius: 22px; padding: 32px 20px; cursor: pointer; text-align: center;
-    background: var(--brand); color: #fff; font-size: 28px; font-weight: 700; line-height: 1.4; }
-  .home-big .ic { width: 96px; height: 96px; border-radius: 26px; background: var(--gold); display: grid; place-items: center; }
+    background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(160deg, var(--navy-1), var(--navy-2)); color: #fff; font-size: 28px; font-weight: 700; line-height: 1.4; }
+  .home-big .ic { width: 96px; height: 96px; border-radius: 26px; background: linear-gradient(150deg, #F0C35A, #B4801C); color: #fff; display: grid; place-items: center; }
   .home-big .ic svg { width: 54px; height: 54px; stroke-width: 1.6; }
   .home-big:active { transform: scale(.99); }
-  @media (prefers-color-scheme: dark) { .home-big { background: #164764; } }
+
 
   /* ===== كارت الحجز ===== */
   .card { background: #fff; color: #10222F; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin: 0 0 14px;
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .card .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #0E3A55; color: #fff; border-bottom: 4px solid #C4952F; }
+  .card .top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: linear-gradient(135deg, #061731, #0E2F63); color: #fff; border-bottom: 4px solid #C9962B; }
   .card .top img { width: 38px; height: 44px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px; }
   .card .top b { display: block; font-size: 15px; line-height: 1.3; } .card .top span { font-size: 12.5px; opacity: .85; }
   .card .body { padding: 14px 16px 6px; }
@@ -249,15 +256,59 @@
   .spinner { display: inline-block; width: 18px; height: 18px; border: 2.5px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -3px; margin-inline-end: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .confirm-pop, .spinner { animation: none; } }
+
+  /* ===== متابعة الدور لحظياً ===== */
+  #live { max-width: 520px; margin: 0 auto; padding: 14px 18px 0; }
+  #live:empty { display: none; }
+  .lv { border-radius: 18px; overflow: hidden; margin-bottom: 10px; color: #fff; background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(150deg, var(--navy-1), var(--navy-2)); position: relative; }
+  .lv::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 4px; background: var(--gold-grad); }
+  .lv .in { padding: 14px 16px 18px; }
+  .lv .hd { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #C8D3E6; }
+  .lv .hd .dot { width: 9px; height: 9px; border-radius: 50%; background: #7DBE57; box-shadow: 0 0 0 0 rgba(125, 190, 87, .6); animation: pulse 1.6s infinite; }
+  @keyframes pulse { to { box-shadow: 0 0 0 8px rgba(125, 190, 87, 0); } }
+  .lv .main { display: flex; align-items: center; gap: 14px; margin-top: 8px; }
+  .lv .qn { font-size: 46px; font-weight: 800; line-height: 1; direction: ltr; unicode-bidi: isolate; color: #F0C35A; font-variant-numeric: tabular-nums; }
+  .lv .tx { flex: 1; min-width: 0; line-height: 1.45; }
+  .lv .tx b { display: block; font-size: 17px; }
+  .lv .tx small { color: #C8D3E6; font-size: 13.5px; }
+  .lv .cdbox { margin-top: 12px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(240, 195, 90, .35); border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+  .lv .cdbox .t { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; direction: ltr; color: #fff; }
+  .lv .cdbox small { display: block; color: #C8D3E6; font-size: 12.5px; }
+  .lv .cdbox .lbl { flex: 1; font-size: 14px; }
+  .lv.called { background: linear-gradient(150deg, #2E5E17, #3F7A22); }
+  .lv.missed { background: linear-gradient(150deg, #7A3A1E, #B5623A); }
+  .lv .dots { display: flex; gap: 6px; margin-top: 10px; align-items: center; font-size: 13.5px; }
+  .lv .dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; display: inline-block; }
+  .lv .dots i.on { background: #F0C35A; border-color: #F0C35A; }
+  .lv .acts { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .lv .acts button { flex: 1; border: 1.5px solid rgba(255, 255, 255, .5); background: transparent; color: #fff; border-radius: 12px; padding: 9px 10px; font-weight: 700; cursor: pointer; }
+  .lv .acts button.solid { background: #F0C35A; color: #2A1D00; border-color: #F0C35A; }
+  .lv .note { margin-top: 10px; font-size: 13.5px; color: #E8EEF7; }
+  /* تنبيه النداء: ملء الشاشة لحد ما المواطن يوقفه */
+  .ring { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(160deg, #061731, #0E2F63); color: #fff; text-align: center; }
+  .ring .box { max-width: 420px; width: 100%; }
+  .ring .bell { font-size: 64px; animation: shake .5s ease-in-out infinite alternate; display: inline-block; }
+  @keyframes shake { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+  @media (prefers-reduced-motion: reduce) { .ring .bell, .lv .hd .dot { animation: none; } }
+  .ring h2 { color: #F0C35A; font-size: 28px; margin: 10px 0 4px; }
+  .ring .qn { font-size: 72px; font-weight: 800; direction: ltr; unicode-bidi: isolate; line-height: 1.1; }
+  .ring .win { font-size: 24px; font-weight: 700; margin: 6px 0 4px; }
+  .ring p { color: #C8D3E6; margin: 4px 0 18px; }
+  .ring .stop:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .ring .stop { width: 100%; border: 0; border-radius: 16px; padding: 16px; font-size: 20px; font-weight: 800; background: var(--gold-grad); color: #2A1D00; cursor: pointer; }
+  .ntf-ask { display: flex; align-items: center; gap: 10px; background: var(--gold-soft); border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px 12px; margin: 0 0 14px; font-size: 14.5px; }
+  .ntf-ask span { flex: 1; }
+  .ntf-ask button { border: 0; background: var(--brand); color: var(--brand-ink); border-radius: 10px; padding: 8px 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="in">
     <div class="logo"><img src="icons/logo.png" alt="شعار هيئة المجتمعات العمرانية الجديدة" width="46" height="52"></div>
-    <div class="org"><b>هيئة المجتمعات العمرانية الجديدة</b><span>بوابة الخدمات الإلكترونية</span></div>
+    <div class="org"><b>هيئة المجتمعات العمرانية الجديدة</b><span>بوابة الخدمات الإلكترونية</span><span class="slogan">نحو مدن ذكية ومستدامة</span></div>
   </div>
 </header>
+<section id="live" aria-live="polite" aria-label="متابعة الدور"></section>
 <main class="wrap" id="app" aria-live="polite"></main>
 <footer class="credit">
   <div class="in">
@@ -705,6 +756,7 @@ function renderDays(msg) {
     const payload = Object.assign(who(), session && session.nid ? { nationalId: session.nid } : {}, { cityId: state.cityId, serviceId: state.serviceId, date: state.date });
     try {
       const b = await api('book', payload);
+      track(b);
       delete avail[state.cityId];
       showTicket(b);
     } catch (e) {
@@ -778,12 +830,14 @@ function showTicket(b) {
   app.innerHTML = `
     <h2 tabindex="-1">تم تأكيد الحجز</h2>
     <p class="hint">احتفظ بكود الحجز، وهات أصل البطاقة معاك يوم الموعد.</p>
+    ${ntfAsk()}
     ${cardHtml(b)}
     ${docsBox(b.requiredDocs)}
     <button class="btn" id="print">طباعة كارت الحجز</button>
     <button class="btn quiet" id="mine">حجوزاتي</button>
     <button class="btn quiet" id="home">الرئيسية</button>`;
   drawCodes(100);
+  bindNtfAsk();
   document.getElementById('print').onclick = () => printCard(b.code);
   document.getElementById('home').onclick = () => go('#/');
   document.getElementById('mine').onclick = () => (session ? go('#/mine') : loadMine());
@@ -792,7 +846,7 @@ function showTicket(b) {
 
 async function loadMine() {
   app.innerHTML = '<h2 tabindex="-1">حجوزاتي</h2><div class="empty" style="margin-top:14px"><span class="spinner"></span>جاري التحميل</div>';
-  try { showMine(await api('myBookings', who())); }
+  try { const r = await api('myBookings', who()); (r.bookings || []).forEach(track); showMine(r); }
   catch (e) { app.innerHTML = '<h2>حجوزاتي</h2>' + alertBox(e.message); }
 }
 
@@ -901,6 +955,173 @@ function showRate(code, msg) {
   };
 }
 
+// ---------- متابعة الدور والإشعارات ----------
+// كل حجز اتعمل أو ظهر في «حجوزاتي» بيتحفظ هنا { code, cityId, date, trk } (trk توقيع من السيرفر، مش الرقم القومي).
+// يوم الحجز التطبيق بيسأل السيرفر كل شوية: أول ما الاستقبال يسجل الحضور يظهر إشعار ورقم الدور والعداد التنازلي،
+// ولما الشباك ينادي يظهر تنبيه بملء الشاشة مع اهتزاز وصوت لحد ما المواطن يضغط «إيقاف التنبيه».
+const TRACK_KEY = 'nuca_track_v1';
+const SEEN_KEY = 'nuca_track_seen_v1';
+const cairoDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
+function tracked() { const t = cairoDay(); return (store.get(TRACK_KEY) || []).filter((x) => x && x.date >= t); }
+function track(b) {
+  if (!b || !b.code || !b.trk) return;
+  const list = tracked().filter((x) => x.code !== b.code);
+  list.push({ code: b.code, cityId: b.cityId, date: b.date, trk: b.trk });
+  store.set(TRACK_KEY, list.slice(-8));
+  if (b.date === cairoDay()) liveSoon(500);
+}
+const LIVE = { items: [], skew: 0, timer: null, busy: false, lastAcct: 0, seen: store.get(SEEN_KEY) || {} };
+const ntfOk = () => 'Notification' in window && Notification.permission === 'granted';
+function ntfAsk() {
+  if (!('Notification' in window) || Notification.permission !== 'default') return '';
+  return '<div class="ntf-ask" id="ntfAsk"><span>🔔 فعّل الإشعارات علشان نبلغك أول ما يتسجل حضورك وأول ما يتنادى على رقمك.</span><button type="button">تفعيل</button></div>';
+}
+function bindNtfAsk() {
+  document.querySelectorAll('#ntfAsk button').forEach((b) => b.onclick = () => {
+    try { navigator.vibrate && navigator.vibrate(60); } catch (_) {}
+    Notification.requestPermission().then(() => { document.querySelectorAll('#ntfAsk').forEach((x) => x.remove()); }).catch(() => {});
+  });
+}
+async function notify(title, body, tag, sticky) {
+  if (!ntfOk()) return;
+  const opt = { body, tag, renotify: true, requireInteraction: !!sticky, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', dir: 'rtl', lang: 'ar',
+    vibrate: sticky ? [600, 250, 600, 250, 600, 250, 1200] : [300, 150, 300], data: { url: './#/mine' } };
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.showNotification(title, opt); else new Notification(title, opt);
+  } catch (_) {}
+}
+let actx = null;
+function beep() {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    [0, 0.28, 0.56].forEach((d, i) => {
+      const o = actx.createOscillator(); const g = actx.createGain();
+      o.frequency.value = i === 2 ? 1175 : 880; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(0.3, actx.currentTime + d + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d + 0.24);
+      o.start(actx.currentTime + d); o.stop(actx.currentTime + d + 0.26);
+    });
+  } catch (_) {}
+}
+const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (_) {} };
+let ringTimer = null;
+function startRing(it) {
+  stopRing(true);
+  const el = document.createElement('div');
+  el.className = 'ring'; el.id = 'ring'; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-label', 'حان دورك');
+  const last = it.calls >= it.maxCalls;
+  el.innerHTML = `<div class="box"><span class="bell" aria-hidden="true">🔔</span><h2>حان دورك</h2>
+    <div class="qn">${esc(it.q)}</div><div class="win">توجه إلى ${esc(it.winName)}</div>
+    <p>${last ? 'هذا هو النداء الأخير (' + arNum(it.maxCalls) + ' من ' + arNum(it.maxCalls) + ')، وبعده تخرج من الدور.' : 'النداء ' + arNum(it.calls) + ' من ' + arNum(it.maxCalls) + '.'}</p>
+    <button class="stop" id="stopRing">إيقاف التنبيه</button></div>`;
+  document.body.appendChild(el);
+  const go = () => { vib([600, 250, 600, 250, 1200]); beep(); };
+  go(); ringTimer = setInterval(go, 3500);
+  document.getElementById('stopRing').onclick = () => { LIVE.seen[it.code] = Object.assign(LIVE.seen[it.code] || {}, { ack: it.calls }); store.set(SEEN_KEY, LIVE.seen); stopRing(); };
+  document.getElementById('stopRing').focus();
+}
+function stopRing(keep) {
+  clearInterval(ringTimer); ringTimer = null; vib(0);
+  const el = document.getElementById('ring'); if (el) el.remove();
+  if (!keep) renderLive();
+}
+const clock = (ms) => new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date(ms));
+const mmss = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600); const m = Math.floor(sec % 3600 / 60); const s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0'); };
+// الإشعارات بتطلع مرة واحدة لكل تغيير (حتى لو الصفحة اتقفلت واتفتحت)
+function onChange(it) {
+  const was = LIVE.seen[it.code] || {};
+  const k = it.state + ':' + (it.calls || 0) + ':' + (it.emergency ? 1 : 0);
+  if (was.k === k) return;
+  const first = !was.k;
+  const prevK = String(was.k || '');
+  LIVE.seen[it.code] = Object.assign(was, { k });
+  store.set(SEEN_KEY, LIVE.seen);
+  if (it.state === 'waiting' && it.emergency && !prevK.endsWith(':1')) { notify('تم اعتماد نداء طارئ لك', 'رقمك ' + it.q + ' أصبح أول الدور، توجه إلى ' + (it.toWin || 'الشباك'), 'lv-' + it.code); vib([300, 150, 300]); }
+  else if (it.state === 'waiting' && (first || /^booked/.test(prevK))) {
+    notify('تم تسجيل حضورك · رقم دورك ' + it.q, it.svcName + ' · الموعد المتوقع لدخولك الشباك ' + clock(it.eta) + (it.ahead ? ' · أمامك ' + arNum(it.ahead) : ''), 'lv-' + it.code);
+    vib([300, 150, 300]);
+  } else if (it.state === 'called') {
+    notify('حان دورك · ' + it.q, 'توجه إلى ' + it.winName + ' · النداء ' + arNum(it.calls) + ' من ' + arNum(it.maxCalls), 'lv-' + it.code, true);
+  } else if (it.state === 'missed') {
+    notify('خرجت من الدور بعد ' + arNum(it.maxCalls) + ' نداءات', 'أمامك ' + arNum(it.graceMin) + ' دقائق فقط للتوجه إلى موظف الشباك لتسجيل نداء طارئ', 'lv-' + it.code, true);
+    vib([600, 250, 600]);
+  } else if (it.state === 'done' && !first) {
+    notify('شكراً لزيارتك', 'تم إنهاء خدمتك. يسعدنا تقييمك للخدمة من «حجوزاتي».', 'lv-' + it.code);
+  }
+}
+function liveSoon(ms) { clearTimeout(LIVE.timer); LIVE.timer = setTimeout(pollLive, ms); }
+async function pollLive() {
+  clearTimeout(LIVE.timer);
+  const today = cairoDay();
+  const items = tracked().filter((x) => x.date === today);
+  const acct = !!session && Date.now() - LIVE.lastAcct > 60000;
+  if (!items.length && !session) { LIVE.items = []; renderLive(); return; }
+  if (LIVE.busy) return;
+  LIVE.busy = true;
+  let next = 60000;
+  try {
+    const r = await api('liveStatus', Object.assign({ items }, acct ? { token: session.token, acct: 1 } : {}));
+    if (acct) LIVE.lastAcct = Date.now();
+    LIVE.skew = Date.now() - r.now;
+    const prev = LIVE.items;
+    LIVE.items = r.items.length || !items.length ? r.items : prev; // لو حجز الحساب اختفى من الكاش منمسحش اللي ظاهر
+    LIVE.items.forEach(onChange);
+    const called = LIVE.items.find((x) => x.state === 'called' && ((LIVE.seen[x.code] || {}).ack || 0) < x.calls);
+    if (called) { if (!document.getElementById('ring') || document.getElementById('ring').dataset.calls !== String(called.calls)) { startRing(called); document.getElementById('ring').dataset.calls = String(called.calls); } }
+    else if (document.getElementById('ring')) stopRing(true);
+    const act = LIVE.items.map((x) => x.state);
+    next = act.includes('called') || act.includes('missed') || LIVE.items.some((x) => x.state === 'waiting' && x.ahead <= 2) ? 6000
+      : act.includes('waiting') ? 15000 : 60000;
+  } catch (_) { next = 30000; }
+  LIVE.busy = false;
+  renderLive();
+  if (document.hidden) next = Math.max(next, 15000);
+  LIVE.timer = setTimeout(pollLive, next);
+}
+function renderLive() {
+  const box = document.getElementById('live');
+  const show = LIVE.items.filter((x) => ['waiting', 'called', 'missed'].includes(x.state) || (x.state === 'expired' && !(LIVE.seen[x.code] || {}).hide) || (x.state === 'done' && !(LIVE.seen[x.code] || {}).hide));
+  box.innerHTML = show.map((it) => {
+    const head = `<div class="hd"><span class="dot"></span>متابعة الدور لحظياً · ${esc(it.cityName)}</div>`;
+    if (it.state === 'waiting') {
+      return `<div class="lv"><div class="in">${head}
+        <div class="main"><div class="qn">${esc(it.q)}</div><div class="tx"><b>${it.emergency ? 'نداء طارئ معتمد · أنت أول الدور' : 'تم تسجيل حضورك'}</b><small>${esc(it.svcName)}${it.slot ? ' · موعدك ' + slotAr(it.slot) : ''}</small></div></div>
+        <div class="cdbox"><div class="lbl">الموعد المتوقع لدخولك الشباك<small>${clock(it.eta)} · ${it.ahead ? 'أمامك ' + arNum(it.ahead) + (it.ahead === 1 ? ' عميل' : ' عملاء') : 'لا يوجد أحد أمامك'}${it.toWin ? ' · ' + esc(it.toWin) : ''}</small></div><div class="t" data-eta="${it.eta}"></div></div>
+        ${ntfOk() ? '' : '<div class="acts"><button class="solid" data-ntf>🔔 فعّل الإشعارات والاهتزاز</button></div>'}
+        <div class="note">الوقت تقديري ويتحدث تلقائياً. ابقَ قريباً من الشبابيك، وسيصلك تنبيه واهتزاز عند النداء على رقمك.</div></div></div>`;
+    }
+    if (it.state === 'called') {
+      return `<div class="lv called"><div class="in">${head}
+        <div class="main"><div class="qn" style="color:#fff">${esc(it.q)}</div><div class="tx"><b>حان دورك · توجه إلى ${esc(it.winName)}</b><small>${esc(it.svcName)}</small></div></div>
+        <div class="dots">${Array.from({ length: it.maxCalls }, (_, i) => `<i class="${i < it.calls ? 'on' : ''}"></i>`).join('')}<span>النداء ${arNum(it.calls)} من ${arNum(it.maxCalls)}${it.calls >= it.maxCalls ? ' (الأخير)' : ''}</span></div></div></div>`;
+    }
+    if (it.state === 'missed') {
+      return `<div class="lv missed"><div class="in">${head}
+        <div class="main"><div class="qn" style="color:#fff">${esc(it.q)}</div><div class="tx"><b>خرجت من الدور بعد ${arNum(it.maxCalls)} نداءات</b><small>${esc(it.svcName)} · ${esc(it.winName)}</small></div></div>
+        <div class="cdbox"><div class="lbl">متبقي لتسجيل نداء طارئ<small>توجه فوراً إلى موظف ${esc(it.winName)} قبل انتهاء المهلة${it.emerg === 'pending' ? ' · الطلب بانتظار اعتماد مدير المدينة' : ''}</small></div><div class="t" data-until="${it.until}"></div></div></div></div>`;
+    }
+    const done = it.state === 'done';
+    return `<div class="lv ${done ? '' : 'missed'}"><div class="in">${head}
+      <div class="main"><div class="qn" style="color:#fff">${esc(it.q || '')}</div><div class="tx"><b>${done ? 'تم إنهاء خدمتك، شكراً لزيارتك' : 'انتهت مهلة الحضور'}</b><small>${esc(it.svcName || '')}${done ? '' : ' · يمكنك حجز موعد جديد'}</small></div></div>
+      <div class="acts">${done ? `<button class="solid" data-rate="${esc(it.code)}">⭐ قيّم الخدمة</button>` : ''}<button data-hide="${esc(it.code)}">إخفاء</button></div></div></div>`;
+  }).join('');
+  box.querySelectorAll('[data-ntf]').forEach((b) => b.onclick = () => Notification.requestPermission().then(renderLive).catch(() => {}));
+  box.querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { LIVE.seen[b.dataset.hide] = Object.assign(LIVE.seen[b.dataset.hide] || {}, { hide: 1 }); store.set(SEEN_KEY, LIVE.seen); renderLive(); });
+  box.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => go('#/rate/' + encodeURIComponent(b.dataset.rate)));
+  tickLive();
+}
+const arD = (t) => String(t).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+function tickLive() {
+  const now = Date.now() - LIVE.skew;
+  document.querySelectorAll('#live [data-eta]').forEach((el) => { const left = (Number(el.dataset.eta) - now) / 1000; el.textContent = left > 30 ? arD(mmss(left)) : 'خلال لحظات'; el.style.fontSize = left > 30 ? '' : '20px'; });
+  document.querySelectorAll('#live [data-until]').forEach((el) => { const left = (Number(el.dataset.until) - now) / 1000; el.textContent = left > 0 ? arD(mmss(left)) : 'انتهت'; });
+}
+setInterval(tickLive, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) liveSoon(300); });
+
 // ---------- البداية ----------
 const cachedCfg = store.get(CFG_KEY);
 if (cachedCfg && cachedCfg.data && Array.isArray(cachedCfg.data.cities) && Array.isArray(cachedCfg.data.services)) state.config = cachedCfg.data;
@@ -914,6 +1135,7 @@ if (session) api('citizenMe', { token: session.token })
 
 document.getElementById('yr').textContent = new Date().getFullYear().toLocaleString('ar-EG', { useGrouping: false });
 route();
+liveSoon(800);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
