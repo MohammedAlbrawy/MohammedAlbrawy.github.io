@@ -12,7 +12,8 @@
   })();
 </script>
 <meta name="robots" content="noindex">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/app-staff-192.png">
+<link rel="apple-touch-icon" href="icons/app-staff-180.png">
 <title>لوحة الموظفين · مراكز خدمات المواطنين</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -308,6 +309,57 @@
   .hours.days .h i { background: linear-gradient(180deg, #3A6FB8, var(--navy-2)); }
   .tbl td.num, .tbl th.num { text-align: center; font-variant-numeric: tabular-nums; }
 
+
+  /* ===== وضع الحضور الذاتي ===== */
+  .sk-entry { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--gold-soft); border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
+  .sk-entry span { flex: 1; min-width: 220px; font-size: 14px; }
+  .btn.gold { background: linear-gradient(150deg, #F0C35A, #B4801C); color: #2A1D00; }
+  .sk { position: fixed; inset: 0; z-index: 120; display: flex; flex-direction: column; color: #fff; background: var(--skyline) bottom left / 600px 60px repeat-x, linear-gradient(150deg, #061731, #0E2F63); user-select: none; }
+  .sk-top { display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-bottom: 4px solid transparent; border-image: var(--gold-grad) 1; }
+  .sk-top img { width: 54px; height: 54px; border-radius: 50%; background: #fff; padding: 4px; }
+  .sk-top h1 { margin: 0; font-size: clamp(20px, 2.6vw, 30px); flex: 1; }
+  .sk-top h1 small { display: block; font-size: 14px; color: #F0C35A; font-weight: 500; }
+  .sk-top .clk { font-size: clamp(22px, 2.6vw, 34px); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .sk-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: 18px; padding: 18px 22px; min-height: 0; }
+  @media (max-width: 820px), (orientation: portrait) { .sk-main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; } }
+  .sk-cam { position: relative; border-radius: 20px; overflow: hidden; background: #000; min-height: 240px; border: 3px solid rgba(240, 195, 90, .5); }
+  .sk-cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(var(--mir, 1)); }
+  .sk-cam .frame { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 4px solid #F0C35A; border-radius: 18px; box-shadow: 0 0 0 2000px rgba(6, 23, 49, .45); transition: all .3s; }
+  .sk-cam .frame.code { width: min(55%, 46vh); aspect-ratio: 1; }
+  .sk-cam .frame.card { width: min(82%, 120vh); aspect-ratio: 1.586; }
+  .sk-cam .frame.card::after { content: 'الرقم القومي هنا'; position: absolute; inset-inline: 6%; bottom: 7%; height: 22%; border: 3px dashed #7DBE57; border-radius: 10px; display: grid; place-items: center; color: #BFE3A8; font-weight: 700; font-size: clamp(12px, 1.4vw, 16px); }
+  .sk-cam .cap { position: absolute; inset-inline: 0; bottom: 0; padding: 12px; text-align: center; font-size: clamp(16px, 2vw, 22px); font-weight: 700; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); }
+  .sk-cam .scan { position: absolute; inset-inline: 0; height: 3px; background: #7DBE57; box-shadow: 0 0 12px #7DBE57; top: 20%; animation: skscan 2.2s ease-in-out infinite alternate; }
+  @keyframes skscan { to { top: 80%; } }
+  @media (prefers-reduced-motion: reduce) { .sk-cam .scan { animation: none; display: none; } }
+  .sk-cam .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 18px; color: #F6C2BD; }
+  .sk-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .sk-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .sk-modes button { border: 2px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); color: #fff; border-radius: 16px; padding: 14px 10px; font-size: clamp(15px, 1.7vw, 19px); font-weight: 800; cursor: pointer; line-height: 1.35; }
+  .sk-modes button small { display: block; font-weight: 500; font-size: 13px; color: #C8D3E6; }
+  .sk-modes button[aria-pressed="true"] { border-color: #F0C35A; background: rgba(240, 195, 90, .16); }
+  .sk-steps { background: rgba(255, 255, 255, .06); border-radius: 16px; padding: 12px 16px; font-size: clamp(14px, 1.5vw, 17px); line-height: 1.7; }
+  .sk-steps b { color: #F0C35A; }
+  .sk-man { display: flex; gap: 8px; }
+  .sk-man input { flex: 1; min-width: 0; font-size: 20px; padding: 12px; border-radius: 14px; border: 2px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .95); color: #0D1B33; text-align: center; direction: ltr; font-weight: 700; letter-spacing: .03em; }
+  .sk-man button { border: 0; border-radius: 14px; padding: 0 18px; font-size: 17px; font-weight: 800; background: var(--gold-grad); color: #2A1D00; cursor: pointer; }
+  .sk-note { font-size: 13px; color: #C8D3E6; }
+  .sk-res { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; text-align: center; padding: 24px; background: rgba(6, 23, 49, .96); }
+  .sk-res .box { max-width: 760px; width: 100%; }
+  .sk-res .ic { font-size: 84px; line-height: 1; }
+  .sk-res h2 { font-size: clamp(26px, 3.6vw, 44px); margin: 10px 0; color: #fff; }
+  .sk-res .tk { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
+  .sk-res .tk div { background: #fff; color: #0D1B33; border-radius: 20px; padding: 14px 26px; border-bottom: 8px solid #C9962B; min-width: 220px; }
+  .sk-res .tk b { display: block; font-size: clamp(52px, 8vw, 96px); line-height: 1.05; direction: ltr; color: #0E2F63; }
+  .sk-res .tk small { font-size: 16px; color: #55617A; }
+  .sk-res p { font-size: clamp(16px, 2vw, 22px); color: #E8EEF7; margin: 6px 0; }
+  .sk-res.bad h2 { color: #F6C2BD; }
+  .sk-res .back { margin-top: 18px; font-size: 15px; color: #C8D3E6; }
+  .sk-exit { position: absolute; inset-inline-start: 10px; bottom: 10px; z-index: 4; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .25); color: #C8D3E6; border-radius: 12px; padding: 8px 12px; font-size: 12.5px; cursor: pointer; touch-action: none; }
+  .sk-exit i { position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; width: 0; background: #F0C35A; border-radius: 3px; }
+  .sk-pw { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(6, 23, 49, .94); }
+  .sk-pw form { background: #fff; color: #0D1B33; border-radius: 18px; padding: 20px; width: min(380px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+
   /* ===== العلامة المائية وحقوق الملكية ===== */
   body { padding-bottom: 30px; }
   .wm { position: fixed; inset-inline-start: 10px; bottom: 8px; z-index: 50; display: flex; align-items: center; gap: 6px;
@@ -484,6 +536,10 @@ function showReception() {
         <input id="rq" type="search" placeholder="بحث بالاسم أو الرقم القومي أو رقم الدور" aria-label="بحث" value="${esc(RC.q)}">
         <button class="btn ghost small" id="ref">تحديث</button>
       </div>
+      ${['reception', 'staff'].includes(S.user.role) ? `<div class="sk-entry">
+        <button class="btn gold" id="skGo">📷 وضع الحضور الذاتي</button>
+        <span>المواطن يسجل حضوره بنفسه بكاميرا التابلت أو الكمبيوتر: QR أو باركود كارت الحجز، أو البطاقة الشخصية، أو كتابة الكود.</span>
+        <label class="check"><input type="checkbox" id="skAuto" ${SK.auto() ? 'checked' : ''}> يفتح تلقائياً على هذا الجهاز</label></div>` : ''}
       <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
       <div class="prt">🖨 <label class="check"><input type="checkbox" id="autoPrint" ${PR.auto ? 'checked' : ''}> طباعة تذكرة تلقائياً عند «حضر»</label>
         <label>عرض الورق <select id="paper"><option value="80" ${PR.paper === '80' ? 'selected' : ''}>80 مم</option><option value="58" ${PR.paper === '58' ? 'selected' : ''}>58 مم</option></select></label></div>
@@ -497,6 +553,12 @@ function showReception() {
   document.getElementById('paper').onchange = (e) => { PR.paper = e.target.value; keepPR(); };
   q.focus();
   document.getElementById('ref').onclick = () => loadToday(true);
+  const skg = document.getElementById('skGo');
+  if (skg) {
+    skg.onclick = () => startSelfKiosk();
+    document.getElementById('skAuto').onchange = (e) => SK.setAuto(e.target.checked);
+    if (SK.auto() && !SK.autoDone) { SK.autoDone = true; setTimeout(() => startSelfKiosk(true), 300); }
+  }
   if (RC.list.length) renderToday();
   loadToday();
 }
@@ -1069,7 +1131,7 @@ async function ntfClick(toast, after) {
 // ---------- الإشعارات والاهتزاز ----------
 async function notify(title, body, tag) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opt = { body, tag, renotify: true, requireInteraction: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', dir: 'rtl', lang: 'ar', vibrate: [400, 200, 400, 200, 800] };
+  const opt = { body, tag, renotify: true, requireInteraction: true, icon: 'icons/app-staff-192.png', badge: 'icons/icon-192.png', dir: 'rtl', lang: 'ar', vibrate: [400, 200, 400, 200, 800] };
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
     if (reg) await reg.showNotification(title, opt); else new Notification(title, opt);
@@ -1260,6 +1322,255 @@ async function exportDash(btn) {
     XLSX.writeFile(wb, 'لوحات-المعلومات-' + d.from + '-' + d.to + '.xlsx');
   } catch (e) { flash(e.message, true); }
   idle(btn);
+}
+
+// ---------- وضع الحضور الذاتي (موظف الاستقبال بس) ----------
+// الشاشة بتفضل شغالة والكاميرا مفتوحة: QR/باركود كارت الحجز، أو البطاقة الشخصية (قراءة الرقم القومي من وش البطاقة)، أو كتابة الكود/الرقم.
+// كل القراءة بتحصل على الجهاز نفسه، والرقم القومي بس هو اللي بيروح للسيرفر زي ما الموظف كان بيكتبه.
+const SK = {
+  auto: () => { try { return localStorage.getItem('nuca_selfk_auto') === '1'; } catch (_) { return false; } },
+  setAuto: (v) => { try { localStorage.setItem('nuca_selfk_auto', v ? '1' : '0'); } catch (_) {} },
+  on: false, mode: 'code', stream: null, timer: null, busy: false, last: {}, lock: null, keep: null, ocr: null, ocrBusy: false, nidHits: {}, resT: null, clk: null,
+};
+const SK_GOV = ['01', '02', '03', '04', '11', '12', '13', '14', '15', '16', '17', '18', '19', '21', '22', '23', '24', '25', '26', '27', '28', '29', '31', '32', '33', '34', '35', '88'];
+const toLatin = (t) => String(t).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+function nidOk(n) {
+  if (!/^[23]\d{13}$/.test(n)) return false;
+  const y = (n[0] === '2' ? 1900 : 2000) + Number(n.slice(1, 3)); const m = Number(n.slice(3, 5)); const d = Number(n.slice(5, 7));
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d || dt > new Date()) return false;
+  return SK_GOV.includes(n.slice(7, 9));
+}
+const CODE_RE = /[A-Z][A-Z0-9]{1,5}-[A-Z]-\d{6}-\d{3}/;
+function loadScript(src) {
+  return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => no(new Error('تعذر تحميل ' + src)); document.head.appendChild(sc); });
+}
+async function startSelfKiosk(auto) {
+  if (SK.on || !S) return;
+  SK.on = true; SK.mode = 'code'; SK.last = {}; SK.nidHits = {};
+  stopPoll();
+  const el = document.createElement('div');
+  el.className = 'sk'; el.id = 'sk'; el.setAttribute('role', 'application'); el.setAttribute('aria-label', 'الحضور الذاتي');
+  el.innerHTML = `
+    <div class="sk-top"><img src="icons/logo.png" alt=""><h1>سجّل حضورك بنفسك · ${esc(cityName())}<small>مركز خدمات المواطنين · نحو مدن ذكية ومستدامة</small></h1><div class="clk" id="skClk"></div></div>
+    <div class="sk-main">
+      <div class="sk-cam"><video id="skV" playsinline muted autoplay></video><div class="frame code" id="skF"></div><div class="scan"></div>
+        <div class="cap" id="skCap">اعرض QR أو باركود كارت الحجز أمام الكاميرا</div></div>
+      <div class="sk-side">
+        <div class="sk-modes">
+          <button type="button" data-m="code" aria-pressed="true">📱 كارت الحجز<small>QR أو باركود (موبايل أو ورق)</small></button>
+          <button type="button" data-m="card" aria-pressed="false">🪪 البطاقة الشخصية<small>وجه البطاقة داخل الإطار</small></button>
+        </div>
+        <div class="sk-steps" id="skSteps"></div>
+        <form class="sk-man" id="skMan" autocomplete="off"><input id="skIn" inputmode="text" placeholder="أو اكتب كود الحجز / الرقم القومي" aria-label="كود الحجز أو الرقم القومي" maxlength="20"><button>تسجيل</button></form>
+        <div class="sk-note">لا يتم حفظ أي صورة؛ القراءة تتم على هذا الجهاز فقط. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace || 5)} دقائق عن موعده يُلغى تلقائياً.</div>
+      </div>
+    </div>
+    <button class="sk-exit" id="skX" type="button">خروج (اضغط مطوّلاً) <i></i></button>`;
+  document.body.appendChild(el);
+  const tick = () => { const c = document.getElementById('skClk'); if (c) c.textContent = new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date()); };
+  tick(); SK.clk = setInterval(tick, 15000);
+  el.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => skMode(b.dataset.m));
+  document.getElementById('skMan').onsubmit = (e) => { e.preventDefault(); const v = document.getElementById('skIn').value.trim(); document.getElementById('skIn').value = ''; if (v) skSubmit(v, 'manual'); };
+  skExitButton();
+  skMode('code');
+  if (!auto) { try { await document.documentElement.requestFullscreen(); } catch (_) {} }
+  try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  SK.keep = setInterval(() => api('me').catch((e) => { if (/الجلسة|صلاحياتك/.test(e.message)) skFatal(e.message); }), 20 * 60000);
+  await skCamera();
+}
+document.addEventListener('visibilitychange', async () => { if (SK.on && !document.hidden) { try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {} } });
+function skMode(m) {
+  SK.mode = m; SK.nidHits = {};
+  document.querySelectorAll('#sk [data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
+  const f = document.getElementById('skF'); if (f) f.className = 'frame ' + m;
+  document.getElementById('skCap').textContent = m === 'code' ? 'اعرض QR أو باركود كارت الحجز أمام الكاميرا' : 'ضع وجه البطاقة الشخصية داخل الإطار، والرقم القومي في المستطيل الأخضر';
+  document.getElementById('skSteps').innerHTML = m === 'code'
+    ? '<b>١</b> افتح كارت الحجز من تطبيق «حجز ميعاد» أو الكارت المطبوع.<br><b>٢</b> قرّب الـ QR أو الباركود من الكاميرا داخل الإطار.<br><b>٣</b> سيظهر رقم دورك فوراً، تابع النداء على الشاشة.'
+    : '<b>١</b> أمسك البطاقة الشخصية ووجهها للكاميرا.<br><b>٢</b> اجعل البطاقة كلها داخل الإطار والرقم القومي داخل المستطيل الأخضر، وثبّتها ثانيتين.<br><b>٣</b> سيتم تسجيل حضور حجوزاتك اليوم وإظهار رقم الدور.';
+  if (m === 'card') skOcrInit();
+}
+async function skCamera() {
+  const v = document.getElementById('skV');
+  try {
+    SK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    v.srcObject = SK.stream;
+    const set = SK.stream.getVideoTracks()[0].getSettings();
+    document.getElementById('sk').style.setProperty('--mir', set.facingMode === 'user' || !set.facingMode ? '-1' : '1');
+    await v.play().catch(() => {});
+    skLoop();
+  } catch (e) {
+    v.insertAdjacentHTML('afterend', '<div class="off">تعذر تشغيل الكاميرا. تأكد من توصيلها والسماح للتطبيق باستخدامها.<br>يمكن تسجيل الحضور بكتابة الكود أو الرقم القومي.</div>');
+  }
+}
+let skDet = null, skZx = null;
+async function skBarcode(canvas) {
+  if (skDet === null) {
+    skDet = false;
+    try { if ('BarcodeDetector' in window) { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) skDet = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'pdf417'].filter((x) => f.includes(x)) }); } } catch (_) {}
+    if (!skDet) {
+      try {
+        await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+        const Z = window.ZXing; const hints = new Map();
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.CODE_128]); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+        skZx = new Z.MultiFormatReader(); skZx.setHints(hints);
+      } catch (_) {}
+    }
+  }
+  if (skDet) { const r = await skDet.detect(canvas); return r.length ? r[0].rawValue : ''; }
+  if (skZx) {
+    const Z = window.ZXing;
+    try { return skZx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText(); }
+    catch (_) { return ''; } finally { try { skZx.reset(); } catch (_) {} }
+  }
+  return '';
+}
+function skFrame(crop) {
+  const v = document.getElementById('skV');
+  if (!v || !v.videoWidth) return null;
+  const W = v.videoWidth, H = v.videoHeight;
+  let sx = 0, sy = 0, sw = W, sh = H;
+  if (crop) { // نفس مكان الإطار الظاهر (الفيديو object-fit: cover)
+    const box = v.getBoundingClientRect(); const fr = document.getElementById('skF').getBoundingClientRect();
+    const k = Math.max(box.width / W, box.height / H); const ox = (box.width - W * k) / 2, oy = (box.height - H * k) / 2;
+    const mir = getComputedStyle(document.getElementById('sk')).getPropertyValue('--mir').trim() === '-1';
+    let fx = (fr.left - box.left - ox) / k; const fy = (fr.top - box.top - oy) / k; const fw = fr.width / k, fh = fr.height / k;
+    if (mir) fx = W - fx - fw;
+    sx = Math.max(0, fx); sy = Math.max(0, fy); sw = Math.min(W - sx, fw); sh = Math.min(H - sy, fh);
+    if (crop === 'nid') { sx += sw * 0.04; sy += sh * 0.66; sw *= 0.92; sh *= 0.30; }
+  }
+  const c = document.createElement('canvas');
+  const scale = crop === 'nid' ? Math.min(2.5, 1000 / sw) : Math.min(1, 1280 / sw);
+  c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+async function skLoop() {
+  clearTimeout(SK.timer);
+  if (!SK.on) return;
+  if (!SK.busy && !document.getElementById('skRes')) {
+    try {
+      const c = skFrame(false);
+      if (c) {
+        const txt = await skBarcode(c);
+        const raw = toLatin(txt || '').toUpperCase();
+        const m = raw.match(CODE_RE);
+        const digits = raw.replace(/\D/g, '');
+        if (m) skSubmit(m[0], 'scan');
+        else if (digits.length === 14 && nidOk(digits)) skSubmit(digits, 'scan');
+        else if (SK.mode === 'card') skOcr();
+      }
+    } catch (_) {}
+  }
+  SK.timer = setTimeout(skLoop, 280);
+}
+async function skOcrInit() {
+  if (SK.ocr || SK.ocrLoading) return;
+  SK.ocrLoading = true;
+  try {
+    if (!window.NIDOCR) await loadScript('nidocr.js?v=1');
+    await NIDOCR.load();
+    SK.ocr = window.NIDOCR;
+  } catch (e) { SK.ocr = null; const cap = document.getElementById('skCap'); if (cap) cap.textContent = 'تعذر تشغيل قارئ البطاقة؛ استخدم QR الحجز أو اكتب الرقم القومي'; }
+  SK.ocrLoading = false;
+}
+// قراءة الرقم القومي من المستطيل الأخضر: لازم نفس الرقم الصحيح يطلع مرتين ورا بعض قبل ما نسجل
+async function skOcr() {
+  if (!SK.ocr || SK.ocrBusy) return;
+  const now = Date.now(); if (now - (SK.ocrAt || 0) < 450) return;
+  SK.ocrBusy = true; SK.ocrAt = now;
+  try {
+    const c = skFrame('nid'); if (!c) return;
+    const found = (SK.ocr.readLine(c).find((x) => nidOk(x.nid)) || {}).nid;
+    if (found) {
+      SK.nidHits[found] = (SK.nidHits[found] || 0) + 1;
+      if (SK.nidHits[found] >= 2) { SK.nidHits = {}; skSubmit(found, 'card'); }
+      else document.getElementById('skCap').textContent = 'جاري قراءة الرقم القومي… ثبّت البطاقة';
+    }
+  } catch (_) {} finally { SK.ocrBusy = false; }
+}
+async function skSubmit(v, how) {
+  if (SK.busy) return;
+  const raw = toLatin(v).toUpperCase().replace(/\s/g, '');
+  const key = raw;
+  if (how !== 'manual' && SK.last[key] && Date.now() - SK.last[key] < 20000) return; // نفس الكارت قدام الكاميرا
+  SK.last[key] = Date.now();
+  SK.busy = true;
+  try { navigator.vibrate && navigator.vibrate(60); } catch (_) {}
+  const body = { cityId: S.cityId };
+  const code = raw.match(CODE_RE);
+  if (code) body.code = code[0];
+  else if (/^\d{14}$/.test(raw)) {
+    if (!nidOk(raw)) { SK.busy = false; return skShow(false, 'الرقم القومي غير صحيح', 'يرجى مراجعة الرقم وإعادة المحاولة'); }
+    body.nationalId = raw;
+  } else if (/^[A-Z0-9-]{6,}$/.test(raw)) body.code = raw;
+  else { SK.busy = false; return skShow(false, 'لم نتعرف على الكود', 'اكتب كود الحجز كما هو في الكارت، أو الرقم القومي ١٤ رقماً'); }
+  try {
+    const r = await api('selfCheckIn', body);
+    const ok = r.results.filter((x) => x.ok || x.already);
+    const bad = r.results.filter((x) => x.error);
+    if (ok.length) {
+      const name = (ok[0].name || '').trim();
+      skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
+        'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
+      try {
+        const u = new SpeechSynthesisUtterance('تم تسجيل حضورك. رقم دورك ' + ok.map((x) => String(x.queueNo).replace('-', ' ')).join(' و '));
+        u.lang = 'ar-EG'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+      } catch (_) {}
+    } else skShow(false, bad[0] && bad[0].late ? 'عفواً، تم إلغاء الحجز للتأخير' : 'تعذر تسجيل الحضور', bad.map((x) => esc(x.error)).join('<br>'));
+  } catch (e) {
+    if (/الجلسة|صلاحياتك/.test(e.message)) return skFatal(e.message);
+    skShow(false, 'تعذر تسجيل الحضور', esc(e.message));
+  } finally { SK.busy = false; }
+}
+function skShow(ok, title, msg, tickets, bad) {
+  const box = document.querySelector('#sk .sk-cam');
+  const old = document.getElementById('skRes'); if (old) old.remove();
+  clearTimeout(SK.resT);
+  const el = document.createElement('div'); el.className = 'sk-res' + (ok ? '' : ' bad'); el.id = 'skRes'; el.setAttribute('role', 'alert');
+  el.innerHTML = `<div class="box"><div class="ic">${ok ? '✅' : '⚠️'}</div><h2>${esc(title)}</h2>
+    ${tickets && tickets.length ? `<div class="tk">${tickets.map((t) => `<div><small>رقم الدور</small><b>${esc(t.queueNo)}</b><small>${esc(t.serviceName)}${t.ahead ? ' · أمامك ' + arNum(t.ahead) : ''}</small></div>`).join('')}</div>` : ''}
+    <p>${ok ? esc(msg) : msg}</p>${bad && bad.length ? `<p style="color:#F6C2BD">${bad.map((x) => esc(x.error)).join('<br>')}</p>` : ''}
+    <div class="back">اضغط في أي مكان للرجوع</div></div>`;
+  (document.getElementById('sk')).appendChild(el);
+  el.onclick = () => { el.remove(); };
+  SK.resT = setTimeout(() => el.remove(), ok ? 9000 : 7000);
+}
+function skExitButton() {
+  const b = document.getElementById('skX'); const bar = b.querySelector('i'); let t0 = 0, raf = 0;
+  const stop = () => { cancelAnimationFrame(raf); bar.style.width = '0'; t0 = 0; };
+  const step = () => { const p = Math.min(1, (Date.now() - t0) / 3000); bar.style.width = (p * 100) + '%'; if (p >= 1) { stop(); skAskPw(); } else raf = requestAnimationFrame(step); };
+  b.onpointerdown = (e) => { e.preventDefault(); t0 = Date.now(); raf = requestAnimationFrame(step); };
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
+}
+// الخروج بكلمة سر الموظف علشان الجمهور ميقفلش الشاشة
+function skAskPw() {
+  const el = document.createElement('div'); el.className = 'sk-pw'; el.id = 'skPw';
+  el.innerHTML = `<form id="skPwF"><b>الخروج من وضع الحضور الذاتي</b><label for="skPwI">كلمة سر ${esc(S.user.displayName || S.user.username)}</label>
+    <input id="skPwI" type="password" autocomplete="current-password" required><div id="skPwE" style="color:var(--danger);font-size:14px"></div>
+    <div style="display:flex;gap:8px"><button class="btn">خروج</button><button type="button" class="btn ghost" id="skPwC">رجوع</button></div></form>`;
+  document.getElementById('sk').appendChild(el);
+  document.getElementById('skPwI').focus();
+  document.getElementById('skPwC').onclick = () => el.remove();
+  setTimeout(() => { if (document.getElementById('skPw') === el) el.remove(); }, 60000);
+  document.getElementById('skPwF').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('.btn'); busy(btn);
+    try {
+      const r = await api('login', { username: S.user.username, password: document.getElementById('skPwI').value });
+      S.token = r.token; save(); stopSelfKiosk();
+    } catch (err) { idle(btn); document.getElementById('skPwE').textContent = err.message; }
+  };
+}
+function skFatal(m) { stopSelfKiosk(); showLogin(m); }
+function stopSelfKiosk() {
+  SK.on = false; clearTimeout(SK.timer); clearInterval(SK.keep); clearInterval(SK.clk); clearTimeout(SK.resT);
+  try { SK.stream && SK.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+  try { SK.lock && SK.lock.release(); } catch (_) {}
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (_) {}
+  const el = document.getElementById('sk'); if (el) el.remove();
+  if (S && S.tab === 'reception') loadToday();
 }
 
 // ---------- إدارة المدينة ----------
