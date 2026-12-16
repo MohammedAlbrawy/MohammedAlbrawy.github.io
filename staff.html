@@ -358,6 +358,9 @@
   .sk-exit { position: absolute; inset-inline-start: 10px; bottom: 10px; z-index: 4; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .25); color: #C8D3E6; border-radius: 12px; padding: 8px 12px; font-size: 12.5px; cursor: pointer; touch-action: none; }
   .sk-exit i { position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; width: 0; background: #F0C35A; border-radius: 3px; }
   .sk-pw { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(6, 23, 49, .94); }
+  #skCamP { background: rgba(6, 23, 49, .45); place-items: center end; padding: 24px; }
+  .sk-cams .camopt { text-align: start; border: 2px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .sk-cams .camopt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .sk-pw form { background: #fff; color: #0D1B33; border-radius: 18px; padding: 20px; width: min(380px, 92vw); display: flex; flex-direction: column; gap: 10px; }
 
   /* ===== العلامة المائية وحقوق الملكية ===== */
@@ -1366,7 +1369,7 @@ async function startSelfKiosk(auto) {
         <div class="sk-note">لا يتم حفظ أي صورة؛ القراءة تتم على هذا الجهاز فقط. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace || 5)} دقائق عن موعده يُلغى تلقائياً.</div>
       </div>
     </div>
-    <button class="sk-exit" id="skX" type="button">خروج (اضغط مطوّلاً) <i></i></button>`;
+    <button class="sk-exit" id="skX" type="button">إعدادات الموظف (اضغط مطوّلاً) <i></i></button>`;
   document.body.appendChild(el);
   const tick = () => { const c = document.getElementById('skClk'); if (c) c.textContent = new Intl.DateTimeFormat('ar-EG', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }).format(new Date()); };
   tick(); SK.clk = setInterval(tick, 15000);
@@ -1377,7 +1380,8 @@ async function startSelfKiosk(auto) {
   if (!auto) { try { await document.documentElement.requestFullscreen(); } catch (_) {} }
   try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {}
   SK.keep = setInterval(() => api('me').catch((e) => { if (/الجلسة|صلاحياتك/.test(e.message)) skFatal(e.message); }), 20 * 60000);
-  await skCamera();
+  const ok = await skCamera();
+  if (ok && !auto && !skCamSaved()) skCamPanel(true);
 }
 document.addEventListener('visibilitychange', async () => { if (SK.on && !document.hidden) { try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {} } });
 function skMode(m) {
@@ -1390,18 +1394,84 @@ function skMode(m) {
     : '<b>١</b> أمسك البطاقة الشخصية ووجهها للكاميرا.<br><b>٢</b> اجعل البطاقة كلها داخل الإطار والرقم القومي داخل المستطيل الأخضر، وثبّتها ثانيتين.<br><b>٣</b> سيتم تسجيل حضور حجوزاتك اليوم وإظهار رقم الدور.';
   if (m === 'card') skOcrInit();
 }
-async function skCamera() {
+// اختيار الكاميرا: محفوظ على الجهاز. لو فيه أكتر من كاميرا (أمامية/خلفية في التابلت، أو أكتر من كاميرا ويب) الموظف بيختار
+const SKCAM_KEY = 'nuca_selfk_cam';
+const skCamSaved = () => { try { return JSON.parse(localStorage.getItem(SKCAM_KEY) || 'null'); } catch (_) { return null; } };
+const skCamSave = (o) => { try { localStorage.setItem(SKCAM_KEY, JSON.stringify(o)); } catch (_) {} };
+function skFacing(set, label) {
+  if (set.facingMode === 'environment') return 'back';
+  if (set.facingMode === 'user') return 'front';
+  if (/back|rear|environment|خلف/i.test(label || '')) return 'back';
+  if (/front|user|facetime|أمام/i.test(label || '')) return 'front';
+  return 'other'; // كاميرا ويب
+}
+async function skCamera(pick) {
   const v = document.getElementById('skV');
-  try {
-    SK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    v.srcObject = SK.stream;
-    const set = SK.stream.getVideoTracks()[0].getSettings();
-    document.getElementById('sk').style.setProperty('--mir', set.facingMode === 'user' || !set.facingMode ? '-1' : '1');
-    await v.play().catch(() => {});
-    skLoop();
-  } catch (e) {
-    v.insertAdjacentHTML('afterend', '<div class="off">تعذر تشغيل الكاميرا. تأكد من توصيلها والسماح للتطبيق باستخدامها.<br>يمكن تسجيل الحضور بكتابة الكود أو الرقم القومي.</div>');
+  const off = document.querySelector('#sk .off'); if (off) off.remove();
+  try { SK.stream && SK.stream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+  const want = pick || skCamSaved();
+  const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  const tries = [];
+  if (want && want.deviceId) tries.push({ deviceId: { exact: want.deviceId } });
+  if (want && want.facing && want.facing !== 'other') tries.push({ facingMode: { exact: want.facing === 'front' ? 'user' : 'environment' } });
+  tries.push({ facingMode: { ideal: 'environment' } }, {});
+  let err = null;
+  for (const t of tries) {
+    try { SK.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: Object.assign({}, size, t) }); err = null; break; } catch (e) { err = e; SK.stream = null; }
   }
+  if (err || !SK.stream) {
+    v.insertAdjacentHTML('afterend', '<div class="off">تعذر تشغيل الكاميرا. تأكد من توصيلها والسماح للتطبيق باستخدامها.<br>يمكن تسجيل الحضور بكتابة الكود أو الرقم القومي.</div>');
+    return false;
+  }
+  const tr = SK.stream.getVideoTracks()[0]; const set = tr.getSettings();
+  SK.cam = { deviceId: set.deviceId || '', label: tr.label || '', facing: skFacing(set, tr.label) };
+  // الكاميرا الأمامية وكاميرا الويب بتتعرض معكوسة زي المراية، والخلفية زي ما هي
+  document.getElementById('sk').style.setProperty('--mir', SK.cam.facing === 'back' ? '1' : '-1');
+  v.srcObject = SK.stream;
+  await v.play().catch(() => {});
+  clearTimeout(SK.timer); skLoop();
+  return true;
+}
+async function skCamList() {
+  try { return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput'); } catch (_) { return []; }
+}
+function skCamName(d, i) {
+  const l = d.label || '';
+  const f = skFacing({}, l);
+  if (f === 'back') return 'الكاميرا الخلفية' + (l ? ' · ' + l : '');
+  if (f === 'front') return 'الكاميرا الأمامية' + (l ? ' · ' + l : '');
+  return l || 'كاميرا ' + (i + 1);
+}
+// لوحة اختيار الكاميرا (للموظف): بتظهر أول مرة لو فيه أكتر من كاميرا، ومن «إعدادات الموظف» بعد كلمة السر
+async function skCamPanel(first) {
+  const cams = await skCamList();
+  if (first && cams.length < 2) return;
+  const old = document.getElementById('skCamP'); if (old) old.remove();
+  const el = document.createElement('div'); el.className = 'sk-pw'; el.id = 'skCamP';
+  const draw = () => {
+    el.innerHTML = `<form onsubmit="return false" class="sk-cams"><b>اختيار الكاميرا</b>
+      <p class="hint" style="margin:0;font-size:13.5px">اختر الكاميرا التي يقف أمامها المواطن؛ الصورة تتغير فوراً خلف هذه النافذة. يتم حفظ الاختيار على هذا الجهاز.</p>
+      ${cams.map((d, i) => { const on = SK.cam && SK.cam.deviceId === d.deviceId; return `<button type="button" class="camopt" data-id="${esc(d.deviceId)}" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(skCamName(d, i))}</button>`; }).join('')}
+      ${cams.length > 1 ? '<button type="button" class="btn ghost" id="skFlip">🔄 تبديل بين الأمامية والخلفية</button>' : ''}
+      <button type="button" class="btn" id="skCamOk">تم</button></form>`;
+    el.querySelectorAll('.camopt').forEach((b) => b.onclick = async () => {
+      await skCamera({ deviceId: b.dataset.id }); if (SK.cam) skCamSave({ deviceId: SK.cam.deviceId, facing: SK.cam.facing }); draw();
+    });
+    const fl = el.querySelector('#skFlip');
+    if (fl) fl.onclick = async () => {
+      const to = SK.cam && SK.cam.facing === 'back' ? 'front' : 'back';
+      const hit = cams.find((d) => skFacing({}, d.label) === to);
+      if (hit) await skCamera({ deviceId: hit.deviceId });
+      else { // أسماء الكاميرات مش واضحة: نروح للي بعدها
+        const i = cams.findIndex((d) => SK.cam && d.deviceId === SK.cam.deviceId);
+        await skCamera({ deviceId: cams[(i + 1) % cams.length].deviceId });
+      }
+      if (SK.cam) skCamSave({ deviceId: SK.cam.deviceId, facing: SK.cam.facing }); draw();
+    };
+    el.querySelector('#skCamOk').onclick = () => { if (SK.cam) skCamSave({ deviceId: SK.cam.deviceId, facing: SK.cam.facing }); el.remove(); };
+  };
+  draw();
+  document.getElementById('sk').appendChild(el);
 }
 let skDet = null, skZx = null;
 async function skBarcode(canvas) {
@@ -1547,7 +1617,7 @@ function skExitButton() {
 // الخروج بكلمة سر الموظف علشان الجمهور ميقفلش الشاشة
 function skAskPw() {
   const el = document.createElement('div'); el.className = 'sk-pw'; el.id = 'skPw';
-  el.innerHTML = `<form id="skPwF"><b>الخروج من وضع الحضور الذاتي</b><label for="skPwI">كلمة سر ${esc(S.user.displayName || S.user.username)}</label>
+  el.innerHTML = `<form id="skPwF"><b>إعدادات الموظف (الكاميرا / الخروج)</b><label for="skPwI">كلمة سر ${esc(S.user.displayName || S.user.username)}</label>
     <input id="skPwI" type="password" autocomplete="current-password" required><div id="skPwE" style="color:var(--danger);font-size:14px"></div>
     <div style="display:flex;gap:8px"><button class="btn">خروج</button><button type="button" class="btn ghost" id="skPwC">رجوع</button></div></form>`;
   document.getElementById('sk').appendChild(el);
@@ -1559,9 +1629,22 @@ function skAskPw() {
     const btn = e.target.querySelector('.btn'); busy(btn);
     try {
       const r = await api('login', { username: S.user.username, password: document.getElementById('skPwI').value });
-      S.token = r.token; save(); stopSelfKiosk();
+      S.token = r.token; save(); el.remove(); skStaffMenu();
     } catch (err) { idle(btn); document.getElementById('skPwE').textContent = err.message; }
   };
+}
+function skStaffMenu() {
+  const el = document.createElement('div'); el.className = 'sk-pw'; el.id = 'skMenu';
+  const now = SK.cam ? (SK.cam.facing === 'back' ? 'الخلفية' : SK.cam.facing === 'front' ? 'الأمامية' : (SK.cam.label || 'كاميرا')) : '';
+  el.innerHTML = `<form onsubmit="return false" class="sk-cams"><b>إعدادات الموظف</b>
+    <button type="button" class="btn ghost" id="skMCam">📷 اختيار الكاميرا${now ? ' · ' + esc(now) : ''}</button>
+    <button type="button" class="btn red" id="skMOut">خروج من الحضور الذاتي</button>
+    <button type="button" class="btn" id="skMBack">رجوع للحضور الذاتي</button></form>`;
+  document.getElementById('sk').appendChild(el);
+  el.querySelector('#skMCam').onclick = () => { el.remove(); skCamPanel(false); };
+  el.querySelector('#skMOut').onclick = () => stopSelfKiosk();
+  el.querySelector('#skMBack').onclick = () => el.remove();
+  setTimeout(() => { if (document.getElementById('skMenu') === el) el.remove(); }, 60000);
 }
 function skFatal(m) { stopSelfKiosk(); showLogin(m); }
 function stopSelfKiosk() {
