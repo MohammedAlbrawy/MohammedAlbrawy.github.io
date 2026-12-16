@@ -7,7 +7,7 @@
   "dir": "rtl",
   "start_url": "./staff.html?app=dash",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "orientation": "any",
   "background_color": "#061731",
   "theme_color": "#0B2550",
@@ -30,5 +30,9 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
   ]
 }

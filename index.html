@@ -85,6 +85,14 @@
   .org { line-height: 1.3; min-width: 0; }
   .org b { display: block; font-size: 16px; color: #fff; }
   .org span { font-size: 13px; color: #C8D3E6; }
+  .org { flex: 1; min-width: 0; }
+  .bell { border: 1.5px solid #C9962B; background: transparent; color: #F0C35A; border-radius: 12px; padding: 5px 8px; font-size: 18px; font-weight: 700; cursor: pointer; line-height: 1.2; display: flex; flex-direction: column; align-items: center; gap: 1px; white-space: nowrap; }
+  .bell small { font-size: 11px; }
+  .bell.default { background: #F0C35A; color: #2A1D00; }
+  .bell.granted { border-color: #7DBE57; color: #BFE3A8; }
+  .bell.denied { border-color: #F08C84; color: #F6C2BD; }
+  .toast { position: fixed; inset-inline: 12px; bottom: 16px; z-index: 90; max-width: 496px; margin: 0 auto; background: var(--navy-1); color: #fff; border: 1.5px solid #C9962B; border-radius: 14px; padding: 12px 14px; font-size: 14.5px; box-shadow: 0 10px 30px rgba(6, 23, 49, .35); }
+  .toast.bad { border-color: #F08C84; }
   .org span.slogan { display: block; color: #E8B24A; font-weight: 500; font-size: 12.5px; }
 
   .wrap { max-width: 520px; margin: 0 auto; padding: 20px 18px calc(96px + env(safe-area-inset-bottom, 0px)); }
@@ -306,6 +314,7 @@
   <div class="in">
     <div class="logo"><img src="icons/logo.png" alt="شعار هيئة المجتمعات العمرانية الجديدة" width="46" height="52"></div>
     <div class="org"><b>هيئة المجتمعات العمرانية الجديدة</b><span>بوابة الخدمات الإلكترونية</span><span class="slogan">نحو مدن ذكية ومستدامة</span></div>
+    <button type="button" class="bell" id="bell" hidden></button>
   </div>
 </header>
 <section id="live" aria-live="polite" aria-label="متابعة الدور"></section>
@@ -956,6 +965,61 @@ function showRate(code, msg) {
 }
 
 // ---------- متابعة الدور والإشعارات ----------
+// ---------- زرار التنبيهات حسب الجهاز ----------
+// الموبايل والتابلت والكمبيوتر: نفس الزرار، بس الكلام والإرشادات على حسب الجهاز (وآيفون/آيباد محتاجين التطبيق على الشاشة الرئيسية)
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+function devKind() {
+  if (/iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) || (/Android/.test(UA) && !/Mobile/.test(UA)) || /Tablet/.test(UA)) return 'التابلت';
+  if (/Mobi|iPhone|Android/.test(UA)) return 'الموبايل';
+  return 'الكمبيوتر';
+}
+const INSTALLED = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://');
+function ntfState() {
+  if (!('Notification' in window)) return IOS ? 'ios' : 'none';
+  return Notification.permission; // default | granted | denied
+}
+function ntfLabel() {
+  const st = ntfState();
+  if (st === 'granted') return '🔔 التنبيهات مفعّلة';
+  if (st === 'denied') return '🔕 التنبيهات موقوفة';
+  if (st === 'none') return '';
+  return '🔔 تفعيل التنبيهات على ' + devKind();
+}
+async function ntfClick(toast, after) {
+  const st = ntfState();
+  const kind = devKind();
+  if (st === 'ios') return toast('على ' + (/iPad/.test(UA) || navigator.maxTouchPoints > 1 && !/iPhone/.test(UA) ? 'الآيباد' : 'الآيفون') + ': اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته، ثم اضغط زر التنبيهات مرة أخرى.', true);
+  if (st === 'denied') {
+    return toast(INSTALLED()
+      ? 'التنبيهات موقوفة لهذا التطبيق. افتح إعدادات ' + kind + ' ← التطبيقات ← التطبيق ← الإشعارات، وفعّلها، ثم ارجع للتطبيق.'
+      : 'التنبيهات موقوفة لهذا الموقع. اضغط على علامة القفل 🔒 بجوار عنوان الموقع ← الإشعارات ← السماح، ثم أعد تحميل الصفحة.', true);
+  }
+  if (st === 'default') {
+    let r = 'default';
+    try { r = await Notification.requestPermission(); } catch (_) {}
+    if (after) after();
+    if (r !== 'granted') return toast('لم يتم تفعيل التنبيهات. يمكنك تفعيلها في أي وقت من نفس الزرار.', true);
+  }
+  // مفعّلة: تنبيه تجريبي + اهتزاز
+  await notify('تجربة التنبيهات', 'ستصلك التنبيهات بهذا الشكل على ' + kind + '.', 'ntf-test');
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (_) {}
+  toast('تم إرسال تنبيه تجريبي على ' + kind + (navigator.vibrate ? '.' : '. (هذا الجهاز لا يدعم الاهتزاز، وستصلك التنبيهات بالصوت والإشعار)'));
+  if (after) after();
+}
+function toast(m, bad) {
+  const d = document.createElement('div'); d.className = 'toast' + (bad ? ' bad' : ''); d.setAttribute('role', 'status'); d.textContent = m;
+  document.body.appendChild(d); setTimeout(() => d.remove(), bad ? 9000 : 5000);
+}
+function paintBell() {
+  const b = document.getElementById('bell'); const l = ntfLabel();
+  const st = ntfState();
+  b.hidden = !l; b.className = 'bell ' + st; b.setAttribute('aria-label', l);
+  b.innerHTML = st === 'granted' ? '🔔<small>مفعّلة</small>' : st === 'denied' ? '🔕<small>موقوفة</small>' : '🔔<small>تفعيل تنبيهات ' + devKind() + '</small>';
+}
+document.getElementById('bell').onclick = () => ntfClick(toast, () => { paintBell(); renderLive(); document.querySelectorAll('#ntfAsk').forEach((x) => { if (ntfState() !== 'default') x.remove(); }); });
+paintBell();
+
 // كل حجز اتعمل أو ظهر في «حجوزاتي» بيتحفظ هنا { code, cityId, date, trk } (trk توقيع من السيرفر، مش الرقم القومي).
 // يوم الحجز التطبيق بيسأل السيرفر كل شوية: أول ما الاستقبال يسجل الحضور يظهر إشعار ورقم الدور والعداد التنازلي،
 // ولما الشباك ينادي يظهر تنبيه بملء الشاشة مع اهتزاز وصوت لحد ما المواطن يضغط «إيقاف التنبيه».
@@ -974,12 +1038,12 @@ const LIVE = { items: [], skew: 0, timer: null, busy: false, lastAcct: 0, seen: 
 const ntfOk = () => 'Notification' in window && Notification.permission === 'granted';
 function ntfAsk() {
   if (!('Notification' in window) || Notification.permission !== 'default') return '';
-  return '<div class="ntf-ask" id="ntfAsk"><span>🔔 فعّل الإشعارات علشان نبلغك أول ما يتسجل حضورك وأول ما يتنادى على رقمك.</span><button type="button">تفعيل</button></div>';
+  return '<div class="ntf-ask" id="ntfAsk"><span>🔔 فعّل التنبيهات على ' + devKind() + ' علشان نبلغك أول ما يتسجل حضورك وأول ما يتنادى على رقمك.</span><button type="button">تفعيل</button></div>';
 }
 function bindNtfAsk() {
   document.querySelectorAll('#ntfAsk button').forEach((b) => b.onclick = () => {
     try { navigator.vibrate && navigator.vibrate(60); } catch (_) {}
-    Notification.requestPermission().then(() => { document.querySelectorAll('#ntfAsk').forEach((x) => x.remove()); }).catch(() => {});
+    ntfClick(toast, () => { paintBell(); if (ntfState() !== 'default') document.querySelectorAll('#ntfAsk').forEach((x) => x.remove()); });
   });
 }
 async function notify(title, body, tag, sticky) {
@@ -1090,7 +1154,7 @@ function renderLive() {
       return `<div class="lv"><div class="in">${head}
         <div class="main"><div class="qn">${esc(it.q)}</div><div class="tx"><b>${it.emergency ? 'نداء طارئ معتمد · أنت أول الدور' : 'تم تسجيل حضورك'}</b><small>${esc(it.svcName)}${it.slot ? ' · موعدك ' + slotAr(it.slot) : ''}</small></div></div>
         <div class="cdbox"><div class="lbl">الموعد المتوقع لدخولك الشباك<small>${clock(it.eta)} · ${it.ahead ? 'أمامك ' + arNum(it.ahead) + (it.ahead === 1 ? ' عميل' : ' عملاء') : 'لا يوجد أحد أمامك'}${it.toWin ? ' · ' + esc(it.toWin) : ''}</small></div><div class="t" data-eta="${it.eta}"></div></div>
-        ${ntfOk() ? '' : '<div class="acts"><button class="solid" data-ntf>🔔 فعّل الإشعارات والاهتزاز</button></div>'}
+        ${ntfOk() ? '' : `<div class="acts"><button class="solid" data-ntf>🔔 فعّل التنبيهات على ${devKind()}</button></div>`}
         <div class="note">الوقت تقديري ويتحدث تلقائياً. ابقَ قريباً من الشبابيك، وسيصلك تنبيه واهتزاز عند النداء على رقمك.</div></div></div>`;
     }
     if (it.state === 'called') {
@@ -1101,14 +1165,14 @@ function renderLive() {
     if (it.state === 'missed') {
       return `<div class="lv missed"><div class="in">${head}
         <div class="main"><div class="qn" style="color:#fff">${esc(it.q)}</div><div class="tx"><b>خرجت من الدور بعد ${arNum(it.maxCalls)} نداءات</b><small>${esc(it.svcName)} · ${esc(it.winName)}</small></div></div>
-        <div class="cdbox"><div class="lbl">متبقي لتسجيل نداء طارئ<small>توجه فوراً إلى موظف ${esc(it.winName)} قبل انتهاء المهلة${it.emerg === 'pending' ? ' · الطلب بانتظار اعتماد مدير المدينة' : ''}</small></div><div class="t" data-until="${it.until}"></div></div></div></div>`;
+        <div class="cdbox"><div class="lbl">متبقي لتسجيل نداء طارئ<small>توجه فوراً إلى موظف ${esc(it.winName)} قبل انتهاء المهلة${it.emerg === 'pending' ? ' · الطلب بانتظار اعتماد مدير المركز التكنولوجي' : ''}</small></div><div class="t" data-until="${it.until}"></div></div></div></div>`;
     }
     const done = it.state === 'done';
     return `<div class="lv ${done ? '' : 'missed'}"><div class="in">${head}
       <div class="main"><div class="qn" style="color:#fff">${esc(it.q || '')}</div><div class="tx"><b>${done ? 'تم إنهاء خدمتك، شكراً لزيارتك' : 'انتهت مهلة الحضور'}</b><small>${esc(it.svcName || '')}${done ? '' : ' · يمكنك حجز موعد جديد'}</small></div></div>
       <div class="acts">${done ? `<button class="solid" data-rate="${esc(it.code)}">⭐ قيّم الخدمة</button>` : ''}<button data-hide="${esc(it.code)}">إخفاء</button></div></div></div>`;
   }).join('');
-  box.querySelectorAll('[data-ntf]').forEach((b) => b.onclick = () => Notification.requestPermission().then(renderLive).catch(() => {}));
+  box.querySelectorAll('[data-ntf]').forEach((b) => b.onclick = () => ntfClick(toast, () => { paintBell(); renderLive(); }));
   box.querySelectorAll('[data-hide]').forEach((b) => b.onclick = () => { LIVE.seen[b.dataset.hide] = Object.assign(LIVE.seen[b.dataset.hide] || {}, { hide: 1 }); store.set(SEEN_KEY, LIVE.seen); renderLive(); });
   box.querySelectorAll('[data-rate]').forEach((b) => b.onclick = () => go('#/rate/' + encodeURIComponent(b.dataset.rate)));
   tickLive();

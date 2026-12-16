@@ -252,7 +252,7 @@
   .est.rejected, .est.expired { background: var(--danger-soft); color: var(--danger); }
   .mysvc { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-start; margin: 2px 0 8px; font-size: 13px; color: var(--ink-2); align-items: center; }
   .mysvc span { background: var(--gold-soft); color: var(--ink); border-radius: 99px; padding: 1px 9px; }
-  /* شريط طلبات النداء الطارئ لمدير المدينة */
+  /* شريط طلبات النداء الطارئ لمدير المركز التكنولوجي */
   #emBar { position: fixed; inset-inline: 0; top: 0; z-index: 80; display: flex; flex-direction: column; gap: 8px; padding: 10px; pointer-events: none; align-items: center; }
   .emcard { pointer-events: auto; width: min(640px, 100%); background: var(--surface); border: 2px solid var(--copper); border-radius: 16px; padding: 12px 14px; box-shadow: 0 10px 30px rgba(6, 23, 49, .35); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .emcard .qno { font-size: 30px; color: var(--copper); }
@@ -262,7 +262,10 @@
   .emcard.ring { animation: ring 1s ease-in-out infinite alternate; }
   @keyframes ring { from { box-shadow: 0 0 0 0 rgba(181, 98, 58, .6); } to { box-shadow: 0 0 0 10px rgba(181, 98, 58, 0); } }
   @media (prefers-reduced-motion: reduce) { .emcard.ring { animation: none; } }
-  .ntf { background: none; border: 1px solid #C9962B; color: #F0C35A; border-radius: 10px; padding: 6px 10px; cursor: pointer; font-size: 13px; }
+  .ntf { background: none; border: 1px solid #C9962B; color: #F0C35A; border-radius: 10px; padding: 6px 10px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .ntf.default { background: #F0C35A; color: #2A1D00; font-weight: 700; }
+  .ntf.granted { border-color: #7DBE57; color: #BFE3A8; }
+  .ntf.denied { border-color: #F08C84; color: #F6C2BD; }
   /* ===== تعيين موظف الشباك ===== */
   tr.asg td { background: var(--paper); }
   .asg-box { display: flex; flex-direction: column; gap: 8px; padding: 4px 0; }
@@ -358,12 +361,14 @@ const ROLE_TABS = {
   reception: ['reception'],
   teller: ['teller'],
   dash: ['dash'],
+  vicehead: ['dash'],
+  head: ['dash'],
 };
-const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المدينة', dash: 'لوحات المعلومات', kiosk: 'Kiosk', report: 'تقرير' };
+const TAB_NAMES = { reception: 'الاستقبال', teller: 'الشباك', manage: 'إدارة المركز', dash: 'لوحات المعلومات', kiosk: 'Kiosk', report: 'تقرير' };
 // تطبيق موظف الشباك (?app=teller) وتطبيق لوحات المعلومات (?app=dash): نفس الصفحة بتبويب واحد
 const APP = (new URLSearchParams(location.search).get('app') || '').toLowerCase();
 // ?app=teller هو تطبيق الموظفين (الاسم فضل teller علشان لينك البداية متسجل جوه باكدج Google Play):
-// الاستقبال والشباك ومدير المدينة ولوحات المعلومات والأدمن العام، وكل واحد بيفتح على صلاحياته
+// الاستقبال والشباك ومدير المركز التكنولوجي ولوحات المعلومات والأدمن العام، وكل واحد بيفتح على صلاحياته
 const APPS = {
   teller: { tabs: null, title: 'حجز وإدارة عملاء مراكز خدمات المواطنين' },
   dash: { tabs: ['dash'], title: 'لوحات المعلومات', deny: 'عفواً، هذا التطبيق مخصص لمدير مركز المعلومات ورئيس الجهاز. يرجى استخدام لوحة الموظفين.' },
@@ -411,7 +416,7 @@ function shell() {
   }
   if (!tabs.includes(S.tab)) S.tab = tabs[0];
   if (!S.cities.length) {
-    root.innerHTML = '<main>' + alertBox('عفواً .. هذا الحساب غير مرتبط بأي مدينة، يرجى التواصل مع مدير المدينة أو مدير النظام.')
+    root.innerHTML = '<main>' + alertBox('عفواً .. هذا الحساب غير مرتبط بأي مدينة، يرجى التواصل مع مدير المركز التكنولوجي أو مدير النظام.')
       + '<button id="back" type="button" class="btn" style="margin-top:12px">الرجوع لصفحة تسجيل الدخول</button></main>';
     document.getElementById('back').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
     return;
@@ -421,7 +426,7 @@ function shell() {
       <img src="icons/logo.png" alt="">
       <div class="title">${APPS[APP] && APP === 'teller' ? APPS[APP].title : (APPS[APP] ? APPS[APP].title + ' · ' : '') + 'مراكز خدمات المواطنين'}<small>هيئة المجتمعات العمرانية الجديدة · <span class="slogan">نحو مدن ذكية ومستدامة</span></small></div>
       <div class="grow"></div>
-      ${'Notification' in window && Notification.permission === 'default' && ['teller', 'cityadmin', 'admin'].includes(S.user.role) ? '<button class="ntf" id="ntf">🔔 تفعيل الإشعارات</button>' : ''}
+      ${['teller', 'cityadmin', 'admin', 'reception'].includes(S.user.role) && ntfLabel() ? `<button class="ntf ${ntfState()}" id="ntf">${ntfLabel()}</button>` : ''}
       ${S.tab === 'dash' ? '' : S.cities.length > 1
         ? `<label class="who" for="city" style="margin:0">المدينة</label><select id="city" style="width:auto">${S.cities.map((c) => `<option value="${esc(c.id)}" ${c.id === S.cityId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`
         : `<span class="who">${esc(S.cities[0].name)}</span>`}
@@ -435,7 +440,7 @@ function shell() {
   document.getElementById('out').onclick = () => { api('logout').catch(() => {}); stopPoll(); S = null; save(); showLogin(); };
   document.querySelectorAll('.tabs [data-t]').forEach((b) => b.onclick = () => { S.tab = b.dataset.t; save(); shell(); });
   const nb = document.getElementById('ntf');
-  if (nb) nb.onclick = () => Notification.requestPermission().then(() => nb.remove()).catch(() => {});
+  if (nb) nb.onclick = () => ntfClick((m, bad) => flash(m, bad), () => { nb.textContent = ntfLabel(); nb.className = 'ntf ' + ntfState(); });
   stopPoll();
   ({ reception: showReception, teller: showTeller, manage: showManage, dash: showDash, kiosk: showKiosk, report: showReport })[S.tab]();
   startEmergWatch();
@@ -693,7 +698,7 @@ function staffNames(w) {
   return Object.values(x).sort((a, b) => b.at - a.at).map((v) => v.name);
 }
 function myWindow() { return Q && Q.windows.find((w) => w.id === S.windowId && w.active); }
-// خدمات الموظف على شباكه (لو مدير المدينة محددها)، وإلا خدمات الشباك
+// خدمات الموظف على شباكه (لو مدير المركز التكنولوجي محددها)، وإلا خدمات الشباك
 function svcOf(win) {
   const a = Q.assign;
   return a && a.windowId === win.id && a.serviceIds && a.serviceIds.length ? a.serviceIds : win.serviceIds;
@@ -708,7 +713,7 @@ function renderTeller(msg, okMsg) {
   const main = document.getElementById('main');
   if (!main) return;
   const wins = Q.windows.filter((w) => w.active);
-  if (!wins.length) { main.innerHTML = `<div class="panel">${alertBox('عفواً، لا توجد شبابيك مسجلة لهذه المدينة. يمكن لمدير المدينة إضافتها من "إدارة المدينة".')}</div>`; return; }
+  if (!wins.length) { main.innerHTML = `<div class="panel">${alertBox('عفواً، لا توجد شبابيك مسجلة لهذه المدينة. يمكن لمدير المركز التكنولوجي إضافتها من "إدارة المدينة".')}</div>`; return; }
   if (!S.windowId && Q.assign && Q.assign.windowId && !S.noAuto && wins.some((w) => w.id === Q.assign.windowId)) { S.windowId = Q.assign.windowId; keepPrefs(); }
   const win = myWindow();
   if (!win) {
@@ -743,7 +748,7 @@ function renderTeller(msg, okMsg) {
         <div class="panel now ${cur ? '' : 'empty'} ${brk ? 'onbreak' : ''}">
           <div class="row" style="align-items:center;margin-bottom:6px">
             <div style="text-align:right"><b>${esc(win.name)}</b> <span class="wcount">في الانتظار <b>${arNum(list.length)}</b></span>
-              ${svcOf(win).length ? `<div class="mysvc">${Q.assign && Q.assign.windowId === win.id && Q.assign.serviceIds.length ? 'خدماتك المحددة من مدير المدينة:' : 'خدمات الشباك:'} ${svcOf(win).map((id) => { const x = (Q.services || []).find((v) => v.id === id); return `<span>${esc(x ? x.name : id)}</span>`; }).join('')}</div>` : ''}</div>
+              ${svcOf(win).length ? `<div class="mysvc">${Q.assign && Q.assign.windowId === win.id && Q.assign.serviceIds.length ? 'خدماتك المحددة من مدير المركز التكنولوجي:' : 'خدمات الشباك:'} ${svcOf(win).map((id) => { const x = (Q.services || []).find((v) => v.id === id); return `<span>${esc(x ? x.name : id)}</span>`; }).join('')}</div>` : ''}</div>
             <div style="flex:none;min-width:0"><button class="btn ghost small" id="chg">تغيير الشباك</button></div>
           </div>
           ${alertBox(msg)}${alertBox(okMsg, true)}
@@ -941,7 +946,7 @@ async function run(btn, action, extra, okMsg) {
 // تم / تحويل / لم يحضر من سجل الشبابيك، و«في المهلة» من الطابور لحظياً: اللي خرجوا بعد ٣ نداءات وقدامهم ٥ دقايق
 let TD = { at: 0, data: null, f: 'grace', busy: false };
 const RES_AR = { attended: 'تم', transfer: 'تحويل', noshow: 'لم يحضر' };
-const EST_AR = { pending: 'بانتظار اعتماد مدير المدينة', approved: 'تم الاعتماد', rejected: 'مرفوض', expired: 'انتهت المدة' };
+const EST_AR = { pending: 'بانتظار اعتماد مدير المركز التكنولوجي', approved: 'تم الاعتماد', rejected: 'مرفوض', expired: 'انتهت المدة' };
 const emOf = (code) => (Q.emerg || []).find((e) => e.code === code);
 function graceList() {
   const now = Date.now() - (Q.skew || 0);
@@ -972,14 +977,14 @@ function todayPanel(win) {
     <div class="filters" id="tdF">${tabs.map(([k, n]) => `<button data-f="${k}" aria-pressed="${TD.f === k}">${n} <b>${arNum(counts[k])}</b></button>`).join('')}</div>
     ${body}
     <form class="emf" id="emF"><input id="emN" placeholder="رقم العميل مثل A-07" aria-label="رقم العميل للنداء الطارئ" maxlength="20" autocomplete="off"><button class="btn emg">طلب نداء طارئ</button></form>
-    <p class="hint" style="margin:6px 0 0;font-size:13px">للعميل الذي تم النداء عليه ${arNum(MAXC())} مرات وعاد خلال ${arNum(Q.graceMin || 5)} دقائق من خروجه من الدور. يُرسل الطلب لمدير المدينة لاعتماده، ثم يعود الرقم لأول الدور على شباكك.</p>`;
+    <p class="hint" style="margin:6px 0 0;font-size:13px">للعميل الذي تم النداء عليه ${arNum(MAXC())} مرات وعاد خلال ${arNum(Q.graceMin || 5)} دقائق من خروجه من الدور. يُرسل الطلب لمدير المركز التكنولوجي لاعتماده، ثم يعود الرقم لأول الدور على شباكك.</p>`;
 }
 function bindToday(win) {
   const p = document.getElementById('todayP');
   if (!p) return;
   p.querySelectorAll('#tdF [data-f]').forEach((b) => b.onclick = () => { TD.f = b.dataset.f; p.innerHTML = todayPanel(win); bindToday(win); tickCountdowns(Date.now() - (Q.skew || 0)); });
   document.getElementById('tdR').onclick = () => loadTellerToday(true);
-  const ask = (btn, number) => run(btn, 'emergRequest', { number }, 'تم إرسال طلب النداء الطارئ للرقم ' + number + ' إلى مدير المدينة لاعتماده');
+  const ask = (btn, number) => run(btn, 'emergRequest', { number }, 'تم إرسال طلب النداء الطارئ للرقم ' + number + ' إلى مدير المركز التكنولوجي لاعتماده');
   p.querySelectorAll('[data-em]').forEach((b) => b.onclick = () => ask(b, b.dataset.em));
   document.getElementById('emF').onsubmit = (e) => {
     e.preventDefault();
@@ -1005,7 +1010,7 @@ function tickCountdowns(now) {
     el.classList.toggle('out', left <= 0);
   });
 }
-// قرار مدير المدينة على طلباتي: تنبيه للموظف
+// قرار مدير المركز التكنولوجي على طلباتي: تنبيه للموظف
 function emergNews(old) {
   const out = { ok: '', err: '' };
   if (!old || !old.emerg) return out;
@@ -1016,6 +1021,49 @@ function emergNews(old) {
     else { out.err = 'تم رفض طلب النداء الطارئ للرقم ' + e.q; notify('رفض النداء الطارئ', 'الرقم ' + e.q, 'em-' + e.code); buzz(1); }
   });
   return out;
+}
+
+// ---------- زرار التنبيهات حسب الجهاز ----------
+// الموبايل والتابلت والكمبيوتر: نفس الزرار، بس الكلام والإرشادات على حسب الجهاز (وآيفون/آيباد محتاجين التطبيق على الشاشة الرئيسية)
+const UA = navigator.userAgent;
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+function devKind() {
+  if (/iPad/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1) || (/Android/.test(UA) && !/Mobile/.test(UA)) || /Tablet/.test(UA)) return 'التابلت';
+  if (/Mobi|iPhone|Android/.test(UA)) return 'الموبايل';
+  return 'الكمبيوتر';
+}
+const INSTALLED = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || document.referrer.startsWith('android-app://');
+function ntfState() {
+  if (!('Notification' in window)) return IOS ? 'ios' : 'none';
+  return Notification.permission; // default | granted | denied
+}
+function ntfLabel() {
+  const st = ntfState();
+  if (st === 'granted') return '🔔 التنبيهات مفعّلة';
+  if (st === 'denied') return '🔕 التنبيهات موقوفة';
+  if (st === 'none') return '';
+  return '🔔 تفعيل التنبيهات على ' + devKind();
+}
+async function ntfClick(toast, after) {
+  const st = ntfState();
+  const kind = devKind();
+  if (st === 'ios') return toast('على ' + (/iPad/.test(UA) || navigator.maxTouchPoints > 1 && !/iPhone/.test(UA) ? 'الآيباد' : 'الآيفون') + ': اضغط زر المشاركة ⬆️ ثم «إضافة إلى الشاشة الرئيسية»، وافتح التطبيق من أيقونته، ثم اضغط زر التنبيهات مرة أخرى.', true);
+  if (st === 'denied') {
+    return toast(INSTALLED()
+      ? 'التنبيهات موقوفة لهذا التطبيق. افتح إعدادات ' + kind + ' ← التطبيقات ← التطبيق ← الإشعارات، وفعّلها، ثم ارجع للتطبيق.'
+      : 'التنبيهات موقوفة لهذا الموقع. اضغط على علامة القفل 🔒 بجوار عنوان الموقع ← الإشعارات ← السماح، ثم أعد تحميل الصفحة.', true);
+  }
+  if (st === 'default') {
+    let r = 'default';
+    try { r = await Notification.requestPermission(); } catch (_) {}
+    if (after) after();
+    if (r !== 'granted') return toast('لم يتم تفعيل التنبيهات. يمكنك تفعيلها في أي وقت من نفس الزرار.', true);
+  }
+  // مفعّلة: تنبيه تجريبي + اهتزاز
+  await notify('تجربة التنبيهات', 'ستصلك التنبيهات بهذا الشكل على ' + kind + '.', 'ntf-test');
+  try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (_) {}
+  toast('تم إرسال تنبيه تجريبي على ' + kind + (navigator.vibrate ? '.' : '. (هذا الجهاز لا يدعم الاهتزاز، وستصلك التنبيهات بالصوت والإشعار)'));
+  if (after) after();
 }
 
 // ---------- الإشعارات والاهتزاز ----------
@@ -1051,7 +1099,7 @@ function buzz(once) {
 }
 function stopBuzz() { clearInterval(buzzTimer); buzzTimer = null; try { navigator.vibrate && navigator.vibrate(0); } catch (_) {} }
 
-// ---------- اعتماد النداء الطارئ (مدير المدينة) ----------
+// ---------- اعتماد النداء الطارئ (مدير المركز التكنولوجي) ----------
 // شريط ثابت فوق أي تبويب: الطلب الجديد بيعمل إشعار واهتزاز وصوت لحد ما المدير يعتمد أو يرفض أو يكتم التنبيه
 let EM = { timer: null, seen: {}, muted: {}, list: [], skew: 0, city: '' };
 function emBar() {
@@ -1216,7 +1264,8 @@ async function exportDash(btn) {
 
 // ---------- إدارة المدينة ----------
 let A = null;
-const ROLE_OPTS = { reception: 'استقبال', teller: 'موظف شباك', cityadmin: 'مدير مدينة', dash: 'لوحات المعلومات (مدير مركز المعلومات / رئيس الجهاز)' };
+const ROLE_OPTS = { reception: 'موظف استقبال', teller: 'موظف شباك', cityadmin: 'مدير مركز تكنولوجي', dash: 'مدير مركز معلومات', vicehead: 'نائب رئيس جهاز المدينة', head: 'رئيس جهاز المدينة' };
+const DASH_ROLES = ['dash', 'vicehead', 'head'];
 
 // ---------- تقرير موظفي الشبابيك (للأدمن العام بس) ----------
 // زمن الخدمة: من "نداء الرقم التالي" لحد "تم". الفاصل: من "تم" لحد النداء اللي بعده لنفس الموظف
@@ -1376,7 +1425,7 @@ async function showManage(msg, okMsg) {
   try { A = await api('cityAdmin', { cityId: S.cityId }); }
   catch (e) { main.innerHTML = alertBox(e.message); return; }
   const displayUrl = new URL('display.html#' + S.cityId, location.href).href;
-  const roles = Object.entries(ROLE_OPTS).filter(([r]) => !['cityadmin', 'dash'].includes(r) || S.user.role === 'admin');
+  const roles = Object.entries(ROLE_OPTS).filter(([r]) => ['reception', 'teller'].includes(r) || S.user.role === 'admin');
   const winName = (id) => (A.windows.find((w) => w.id === id) || {}).name || '';
   const svcName = (id) => (A.services.find((x) => x.id === id) || {}).name || id;
   const asgText = (a) => (a && a.windowId ? '🪟 ' + esc(winName(a.windowId)) + ' · ' + (a.serviceIds.length ? esc(a.serviceIds.map(svcName).join('، ')) : 'خدمات الشباك') : 'لم يُحدَّد شباك');
@@ -1423,9 +1472,7 @@ async function showManage(msg, okMsg) {
             <div><label for="rl">الدور</label><select id="rl">${roles.map(([r, n]) => `<option value="${r}">${n}</option>`).join('')}</select></div>
             <div><label for="pw">كلمة السر</label><input class="ltr" id="pw" type="text" autocomplete="new-password" placeholder="6 حروف على الأقل"></div>
           </div>
-          <div id="dcWrap" hidden style="margin-top:10px"><label>المدن المتاحة لصاحب الحساب</label>
-            <div class="chips" id="dcities">${S.cities.map((c) => `<button type="button" class="chip" data-c="${esc(c.id)}" aria-pressed="${c.id === S.cityId}">${esc(c.name)}</button>`).join('')}</div>
-            <p class="hint" style="margin:6px 0 0;font-size:13px">رئيس الجهاز: مدينته فقط. مدير مركز المعلومات: يمكن اختيار عدة مدن أو كلها.</p></div>
+          <p class="hint" id="dcWrap" hidden style="margin:10px 0 0;font-size:13px">صلاحياته لوحات المعلومات الخاصة بمدينة <b>${esc((S.cities.find((c) => c.id === S.cityId) || {}).name || '')}</b> فقط. لاختيار مدينة أخرى غيّر المدينة من أعلى الصفحة.</p>
           <button class="btn wide" style="margin-top:12px" id="us">إضافة الموظف</button>
         </form>
         <div class="scroll" style="margin-top:16px">
@@ -1492,10 +1539,9 @@ async function showManage(msg, okMsg) {
     e.preventDefault();
     const btn = document.getElementById('us'); busy(btn, 'جاري الإضافة');
     const role = document.getElementById('rl').value;
-    const picked = [...document.querySelectorAll('#dcities .chip[aria-pressed="true"]')].map((c) => c.dataset.c);
     const user = {
       isNew: true, username: document.getElementById('un').value.trim().toLowerCase(), displayName: document.getElementById('dn').value.trim(),
-      role, password: document.getElementById('pw').value, cities: role === 'dash' && picked.length ? picked : [S.cityId],
+      role, password: document.getElementById('pw').value, cities: [S.cityId],
     };
     try { await api('saveUser', { user }); showManage('', 'اتضاف ' + user.username + '. ابعتله اسم المستخدم وكلمة السر.'); }
     catch (err) { idle(btn); showManage(err.message); }
@@ -1511,7 +1557,7 @@ async function showManage(msg, okMsg) {
     if (pw) saveU(b, findU(b.dataset.pw), { password: pw }, 'اتغيرت كلمة السر');
   });
   const rl = document.getElementById('rl');
-  rl.onchange = () => { document.getElementById('dcWrap').hidden = rl.value !== 'dash'; };
+  rl.onchange = () => { document.getElementById('dcWrap').hidden = !DASH_ROLES.includes(rl.value); };
   main.querySelectorAll('[data-as]').forEach((b) => b.onclick = () => { const tr = main.querySelector(`tr.asg[data-u="${b.dataset.as}"]`); tr.hidden = !tr.hidden; });
   main.querySelectorAll('tr.asg').forEach((tr) => {
     tr.querySelector('.asv').onclick = async (e) => {
