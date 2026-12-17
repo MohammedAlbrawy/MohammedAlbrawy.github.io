@@ -1501,7 +1501,13 @@ async function startSelfKiosk(auto) {
   const ok = await skCamera();
   if (ok && !auto && !skCamSaved()) skCamPanel(true);
 }
-document.addEventListener('visibilitychange', async () => { if (SK.on && !document.hidden) { try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {} } });
+document.addEventListener('visibilitychange', async () => {
+  if (SK.on && !document.hidden) {
+    const v = document.getElementById('skV'); if (v && v.paused) v.play().catch(() => {});
+    SK.lastTAt = Date.now(); clearTimeout(SK.timer); skLoop();
+    try { SK.lock = await navigator.wakeLock.request('screen'); } catch (_) {}
+  }
+});
 function skMode(m) {
   SK.mode = m; SK.nidHits = {};
   document.querySelectorAll('#sk [data-m]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === m)));
@@ -1649,9 +1655,25 @@ function skFrame(crop) {
   g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
   return c;
 }
+// حارس الكاميرا: لو الصورة وقفت (بعد نافذة طباعة، أو الرجوع للتطبيق، أو فصل الكاميرا) نشغلها تاني
+function skWatch() {
+  const v = document.getElementById('skV'); if (!v || document.hidden || SK.restarting) return;
+  if (SK.busy && Date.now() - (SK.busyAt || 0) > 45000) SK.busy = false; // أمان: ميعلقش للأبد
+  const tr = SK.stream && SK.stream.getVideoTracks()[0];
+  const now = Date.now();
+  if (v.currentTime !== SK.lastT) { SK.lastT = v.currentTime; SK.lastTAt = now; }
+  if (!SK.lastTAt) SK.lastTAt = now;
+  const frozen = now - SK.lastTAt > 2500;
+  if (!tr || tr.readyState === 'ended' || frozen) {
+    if (v.paused && tr && tr.readyState === 'live' && !SK.triedPlay) { SK.triedPlay = true; v.play().catch(() => {}); SK.lastTAt = now; return; }
+    SK.restarting = true; SK.triedPlay = false; SK.lastTAt = now;
+    skCamera().finally(() => { SK.restarting = false; SK.lastTAt = Date.now(); });
+  } else SK.triedPlay = false;
+}
 async function skLoop() {
   clearTimeout(SK.timer);
   if (!SK.on) return;
+  try { skWatch(); } catch (_) {}
   if (!SK.busy && !document.getElementById('skRes')) {
     try {
       // بالتبادل: الصورة كلها، والإطار بس مكبّر (علشان QR الموبايل الصغير يتقري من بعيد)
@@ -1698,7 +1720,7 @@ async function skOcr() {
     const found = (SK.ocr.readLine(c).find((x) => nidOk(x.nid)) || {}).nid;
     if (found) {
       SK.nidHits[found] = (SK.nidHits[found] || 0) + 1;
-      if (SK.nidHits[found] >= 2) { SK.nidHits = {}; skSubmit(found, 'card'); }
+      if (SK.nidHits[found] >= 2) { SK.nidHits = {}; skMode('card'); skSubmit(found, 'card'); }
       else document.getElementById('skCap').textContent = 'جاري قراءة الرقم القومي… ثبّت البطاقة';
     }
   } catch (_) {} finally { SK.ocrBusy = false; }
@@ -1707,9 +1729,13 @@ async function skSubmit(v, how) {
   if (SK.busy) return;
   const raw = toLatin(v).toUpperCase().replace(/\s/g, '');
   const key = raw;
-  if (how !== 'manual' && SK.last[key] && Date.now() - SK.last[key] < 20000) return; // نفس الكارت قدام الكاميرا
+  if (how !== 'manual' && SK.last[key] && Date.now() - SK.last[key] < 20000) { // نفس الكارت لسه قدام الكاميرا: نعرض نتيجته تاني من غير سيرفر
+    const prev = (SK.lastRes || {})[key];
+    if (prev && !document.getElementById('skRes') && !prev.shown) { prev.shown = 1; skShow.apply(null, prev); clearTimeout(SK.resT); SK.resT = setTimeout(() => { const e = document.getElementById('skRes'); if (e) e.remove(); }, 3500); }
+    return;
+  }
   SK.last[key] = Date.now();
-  SK.busy = true;
+  SK.busy = true; SK.busyAt = Date.now(); SK.curKey = key;
   try { navigator.vibrate && navigator.vibrate(60); } catch (_) {}
   skBeep(); skWait();
   const body = { cityId: S.cityId };
@@ -1721,7 +1747,7 @@ async function skSubmit(v, how) {
   } else if (/^[A-Z0-9-]{6,}$/.test(raw)) body.code = raw;
   else { SK.busy = false; return skShow(false, 'لم نتعرف على الكود', 'اكتب كود الحجز كما هو في الكارت، أو الرقم القومي ١٤ رقماً'); }
   try {
-    const r = await api('selfCheckIn', body);
+    const r = await Promise.race([api('selfCheckIn', body), new Promise((_, rej) => setTimeout(() => rej(new Error('السيرفر اتأخر في الرد، حاول تاني')), 30000))]);
     const ok = r.results.filter((x) => x.ok || x.already);
     const bad = r.results.filter((x) => x.error);
     if (ok.length) {
@@ -1731,11 +1757,14 @@ async function skSubmit(v, how) {
       const doPrint = PR.auto || usbT;
       skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
         (doPrint ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
-      if (doPrint) {
+      if (doPrint) { // في الخلفية: لو الطابعة علّقت، الكاميرا تفضل شغالة
         const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
         const tk = (x) => ({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() });
-        if (usbT) { for (const x of ok) { try { await usbPrint(tk(x)); } catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message, true); printTicketHtml(tk(x)); break; } } }
-        else printTicketHtml(tk(ok[0])); // طابعة عادية/شبكة/بلوتوث: من نظام الطباعة (تذكرة واحدة لكل مرة)
+        const lim = (pr) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('الطابعة لم ترد')), 20000))]);
+        SK.printQ = (SK.printQ || Promise.resolve()).then(async () => {
+          if (usbT) { for (const x of ok) { try { await lim(usbPrint(tk(x))); } catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message, true); try { await USBPRINT.forget(); USBPRINT.auto(); } catch (_) {} break; } } }
+          else printTicketHtml(tk(ok[0])); // طابعة عادية من غير OTG: من نظام الطباعة
+        }).catch(() => {});
       }
       try {
         const u = new SpeechSynthesisUtterance('تم تسجيل حضورك. رقم دورك ' + ok.map((x) => String(x.queueNo).replace('-', ' ')).join(' و '));
@@ -1765,6 +1794,7 @@ function skWait() {
   document.getElementById('sk').appendChild(el);
 }
 function skShow(ok, title, msg, tickets, bad) {
+  if (SK.busy && SK.curKey) (SK.lastRes = SK.lastRes || {})[SK.curKey] = [ok, title, msg, tickets, bad];
   const box = document.querySelector('#sk .sk-cam');
   const old = document.getElementById('skRes'); if (old) old.remove();
   clearTimeout(SK.resT);
