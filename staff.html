@@ -311,6 +311,8 @@
 
 
   /* ===== وضع الحضور الذاتي ===== */
+  .usbp { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .usbp .ok { color: var(--accent); }
   .sk-entry { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--gold-soft); border: 1.5px solid var(--gold); border-radius: 14px; padding: 10px 14px; margin: 10px 0; }
   .sk-entry span { flex: 1; min-width: 220px; font-size: 14px; }
   .btn.gold { background: linear-gradient(150deg, #F0C35A, #B4801C); color: #2A1D00; }
@@ -545,7 +547,8 @@ function showReception() {
         <label class="check"><input type="checkbox" id="skAuto" ${SK.auto() ? 'checked' : ''}> يفتح تلقائياً على هذا الجهاز</label></div>` : ''}
       <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
       <div class="prt">🖨 <label class="check"><input type="checkbox" id="autoPrint" ${PR.auto ? 'checked' : ''}> طباعة تذكرة تلقائياً عند «حضر»</label>
-        <label>عرض الورق <select id="paper"><option value="80" ${PR.paper === '80' ? 'selected' : ''}>80 مم</option><option value="58" ${PR.paper === '58' ? 'selected' : ''}>58 مم</option></select></label></div>
+        <label>عرض الورق <select id="paper"><option value="80" ${PR.paper === '80' ? 'selected' : ''}>80 مم</option><option value="58" ${PR.paper === '58' ? 'selected' : ''}>58 مم</option></select></label>
+        <span class="usbp" id="usbp"></span></div>
       <div id="rmsg"></div>
       <div class="filters" id="rf"></div>
       <div id="today"><div class="empty-note"><span class="spinner"></span></div></div>
@@ -554,6 +557,7 @@ function showReception() {
   q.oninput = () => { RC.q = q.value; renderToday(); };
   document.getElementById('autoPrint').onchange = (e) => { PR.auto = e.target.checked; keepPR(); };
   document.getElementById('paper').onchange = (e) => { PR.paper = e.target.value; keepPR(); };
+  paintUsb();
   q.focus();
   document.getElementById('ref').onclick = () => loadToday(true);
   const skg = document.getElementById('skGo');
@@ -645,7 +649,84 @@ function timeAr(v) {
   const h = +m[1];
   return arNum((h % 12 || 12) + ':' + m[2]) + (h < 12 ? ' ص' : ' م');
 }
-function printTicket(t) {
+// ---------- طابعة USB / OTG ----------
+// لو فيه طابعة حرارية متوصلة بالـ USB (أو OTG في التابلت/الموبايل) التذكرة بتطبع عليها مباشرة من غير نافذة طباعة.
+// غير كده بنرجع للطباعة العادية بتاعة المتصفح.
+function usbReady() { return !!(window.USBPRINT && USBPRINT.status().connected); }
+function paintUsb() {
+  const el = document.getElementById('usbp');
+  if (!el) return;
+  if (!window.USBPRINT || !USBPRINT.supported()) { el.innerHTML = '<small class="hint">الطباعة المباشرة على USB غير مدعومة في هذا المتصفح؛ تُستخدم الطباعة العادية.</small>'; return; }
+  const st = USBPRINT.status();
+  el.innerHTML = st.connected
+    ? `<b class="ok">🟢 ${esc(st.name)}</b> <button class="btn ghost small" id="usbTest">طباعة تجريبية</button> <button class="btn ghost small" id="usbOff">فصل</button>`
+    : `<button class="btn ghost small" id="usbPick">🔌 توصيل طابعة USB / OTG</button>`;
+  const pk = document.getElementById('usbPick');
+  if (pk) pk.onclick = async () => { try { await USBPRINT.pick(); flashUsb('تم توصيل الطابعة: ' + USBPRINT.status().name); } catch (e) { if (!/No device selected|NotFoundError/i.test(e.message + e.name)) flashUsb(e.message, true); } };
+  const ts = document.getElementById('usbTest');
+  if (ts) ts.onclick = () => printTicket({ queueNo: 'A-01', serviceName: 'طباعة تجريبية', code: 'TEST-0000', date: cairoToday(), arrivedAt: new Date().toTimeString().slice(0, 5), ahead: 0, cityName: cityName() });
+  const of = document.getElementById('usbOff');
+  if (of) of.onclick = () => USBPRINT.forget();
+}
+function flashUsb(m, bad) { if (typeof flash === 'function') flash(m, bad); }
+(function usbInit() {
+  const go = () => {
+    if (!window.USBPRINT) return;
+    USBPRINT.onChange((st) => { paintUsb(); if (st.connected) flashUsb('🖨 تم التعرف على الطابعة: ' + st.name); });
+    USBPRINT.auto();
+  };
+  if (window.USBPRINT) go(); else window.addEventListener('load', go);
+})();
+// التذكرة كصورة بعرض الطابعة (58 مم = 384 نقطة، 80 مم = 576 نقطة)
+async function ticketCanvas(t) {
+  const W = PR.paper === '58' ? 384 : 576;
+  const k = W / 576;
+  const c = document.createElement('canvas'); c.width = W; c.height = 2000;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, c.height); g.fillStyle = '#000';
+  g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'top';
+  try { await Promise.all(['500', '700', '800'].map((w) => document.fonts.load(w + ' 30px Tajawal'))); } catch (_) {}
+  const F = (w, px) => w + ' ' + Math.round(px * k) + 'px Tajawal, Tahoma, Arial, sans-serif';
+  const img = (src) => new Promise((r) => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = src; });
+  let y = 10;
+  const logo = await img('icons/logo.png');
+  if (logo) { const h = 90 * k, w = logo.width * h / logo.height; g.drawImage(logo, (W - w) / 2, y, w, h); y += h + 8; }
+  const line = (txt, font, gap) => { g.font = font; g.fillText(txt, W / 2, y); y += gap * k; };
+  const dash = () => { g.save(); g.setLineDash([8 * k, 6 * k]); g.lineWidth = 2; g.beginPath(); g.moveTo(10, y); g.lineTo(W - 10, y); g.stroke(); g.restore(); y += 14 * k; };
+  line('هيئة المجتمعات العمرانية الجديدة', F(700, 28), 38);
+  line('مركز خدمات ' + (t.cityName || cityName()), F(500, 26), 40);
+  dash();
+  line('رقم الدور', F(500, 26), 34);
+  g.direction = 'ltr'; line(String(t.queueNo || ''), F(800, 150), 160); g.direction = 'rtl';
+  line(String(t.serviceName || ''), F(700, 30), 46);
+  const row = (a, b) => { g.font = F(500, 26); g.textAlign = 'right'; g.fillText(a, W - 14, y); g.textAlign = 'left'; g.font = F(700, 26); g.fillText(b, 14, y); g.textAlign = 'center'; y += 38 * k; };
+  row('وقت الوصول', timeAr(t.arrivedAt));
+  if (t.slot) row('موعد الحجز', timeAr(t.slot));
+  row('التاريخ', (/^\d{4}-\d{2}-\d{2}$/.test(t.date || '') ? new Date(t.date + 'T12:00:00Z') : new Date()).toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'long', year: 'numeric' }));
+  y += 6 * k;
+  const ahead = t.ahead ? 'أمامك ' + arNum(t.ahead) + ' ' + (t.ahead === 1 ? 'عميل' : t.ahead <= 10 ? 'عملاء' : 'عميلاً') : 'أنت الأول في الانتظار';
+  g.lineWidth = 3; g.strokeRect(14, y, W - 28, 54 * k); y += 12 * k; line(ahead, F(700, 30), 52);
+  g.direction = 'ltr'; line(String(t.code || ''), F(500, 22), 34); g.direction = 'rtl';
+  if (t.nid) { g.direction = 'ltr'; row('الرقم القومي', String(t.nid)); g.direction = 'rtl'; }
+  if (t.phone) { g.direction = 'ltr'; row('رقم الهاتف', String(t.phone)); g.direction = 'rtl'; }
+  dash();
+  const q = qrDataUrl(new URL('index.html#/rate/' + encodeURIComponent(t.code || ''), location.href).href);
+  const qi = q ? await img(q) : null;
+  if (qi) { const s2 = 210 * k; g.imageSmoothingEnabled = false; g.drawImage(qi, (W - s2) / 2, y, s2, s2); y += s2 + 10 * k; }
+  line('بعد انتهاء الخدمة امسح الكود لتقييم الخدمة', F(500, 22), 30);
+  line('يرجى متابعة شاشة النداء', F(500, 22), 40);
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y + 10);
+  out.getContext('2d').drawImage(c, 0, 0);
+  return out;
+}
+async function printTicket(t) {
+  if (usbReady()) {
+    try { await USBPRINT.printCanvas(await ticketCanvas(t)); return; }
+    catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message + ' — جاري الطباعة العادية', true); }
+  }
+  printTicketHtml(t);
+}
+function printTicketHtml(t) {
   const w = PR.paper === '58' ? 48 : 72; // المساحة اللي بتتطبع فعلاً
   const rateUrl = new URL('index.html#/rate/' + encodeURIComponent(t.code), location.href).href;
   const qr = qrDataUrl(rateUrl);
@@ -1582,8 +1663,12 @@ async function skSubmit(v, how) {
     const bad = r.results.filter((x) => x.error);
     if (ok.length) {
       const name = (ok[0].name || '').trim();
+      if (usbReady()) {
+        const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+        for (const x of ok) { try { await USBPRINT.printCanvas(await ticketCanvas({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() })); } catch (_) {} }
+      }
       skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
-        'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
+        (usbReady() ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
       try {
         const u = new SpeechSynthesisUtterance('تم تسجيل حضورك. رقم دورك ' + ok.map((x) => String(x.queueNo).replace('-', ' ')).join(' و '));
         u.lang = 'ar-EG'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -2052,6 +2137,7 @@ if (S && S.token) {
 </script>
 <div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة · جميع الحقوق محفوظة</span></div>
 <script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });
+(function () { const sc = document.createElement('script'); sc.src = 'usbprint.js?v=1'; document.head.appendChild(sc); })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
