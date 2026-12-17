@@ -1711,12 +1711,17 @@ async function skSubmit(v, how) {
     const bad = r.results.filter((x) => x.error);
     if (ok.length) {
       const name = (ok[0].name || '').trim();
-      if (usbReady() && (PR.paper === '80' || PR.paper === '58')) {
-        const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
-        for (const x of ok) { try { await USBPRINT.printCanvas(await ticketCanvas({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() })); } catch (_) {} }
-      }
+      // الطباعة: لو «طباعة تذكرة تلقائياً» متعلمة (أو فيه طابعة USB حرارية جاهزة)
+      const usbT = usbReady() && (PR.paper === '80' || PR.paper === '58');
+      const doPrint = PR.auto || usbT;
       skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
-        (usbReady() && (PR.paper === '80' || PR.paper === '58') ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
+        (doPrint ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
+      if (doPrint) {
+        const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
+        const tk = (x) => ({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() });
+        if (usbT) { for (const x of ok) { try { await USBPRINT.printCanvas(await ticketCanvas(tk(x))); } catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message, true); printTicketHtml(tk(x)); break; } } }
+        else printTicketHtml(tk(ok[0])); // طابعة عادية/شبكة/بلوتوث: من نظام الطباعة (تذكرة واحدة لكل مرة)
+      }
       try {
         const u = new SpeechSynthesisUtterance('تم تسجيل حضورك. رقم دورك ' + ok.map((x) => String(x.queueNo).replace('-', ' ')).join(' و '));
         u.lang = 'ar-EG'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
