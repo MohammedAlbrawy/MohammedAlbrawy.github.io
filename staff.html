@@ -349,6 +349,8 @@
   .sk-note { font-size: 13px; color: #C8D3E6; }
   .sk-res { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; text-align: center; padding: 24px; background: rgba(6, 23, 49, .96); }
   .sk-res .box { max-width: 760px; width: 100%; }
+  .sk-spin { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 50%; border: 6px solid rgba(255,255,255,.25); border-top-color: #C9962B; animation: skspin .8s linear infinite; }
+  @keyframes skspin { to { transform: rotate(360deg); } }
   .sk-res .ic { font-size: 84px; line-height: 1; }
   .sk-res h2 { font-size: clamp(26px, 3.6vw, 44px); margin: 10px 0; color: #fff; }
   .sk-res .tk { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 14px 0; }
@@ -1577,7 +1579,7 @@ async function skCamPanel(first) {
   document.getElementById('sk').appendChild(el);
 }
 let skDet = null, skZx = null;
-async function skBarcode(canvas) {
+async function skBarcode(canvas, hard) {
   if (skDet === null) {
     skDet = false;
     try { if ('BarcodeDetector' in window) { const f = await BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) skDet = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'pdf417'].filter((x) => f.includes(x)) }); } } catch (_) {}
@@ -1585,16 +1587,19 @@ async function skBarcode(canvas) {
       try {
         await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
         const Z = window.ZXing; const hints = new Map();
-        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.CODE_128]); hints.set(Z.DecodeHintType.TRY_HARDER, true);
+        hints.set(Z.DecodeHintType.POSSIBLE_FORMATS, [Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.CODE_128]);
         skZx = new Z.MultiFormatReader(); skZx.setHints(hints);
+        const h2 = new Map(hints); h2.set(Z.DecodeHintType.TRY_HARDER, true);
+        skZx.hard = new Z.MultiFormatReader(); skZx.hard.setHints(h2);
       } catch (_) {}
     }
   }
   if (skDet) { const r = await skDet.detect(canvas); return r.length ? r[0].rawValue : ''; }
   if (skZx) {
     const Z = window.ZXing;
-    try { return skZx.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText(); }
-    catch (_) { return ''; } finally { try { skZx.reset(); } catch (_) {} }
+    const rd = hard ? skZx.hard : skZx;
+    try { return rd.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)))).getText(); }
+    catch (_) { return ''; } finally { try { rd.reset(); } catch (_) {} }
   }
   return '';
 }
@@ -1620,8 +1625,10 @@ function skFrame(crop) {
     sx = Math.max(0, fx); sy = Math.max(0, fy); sw = Math.min(W - sx, fw); sh = Math.min(H - sy, fh);
     if (crop === 'nid') { sx += sw * 0.04; sy += sh * 0.66; sw *= 0.92; sh *= 0.30; }
   }
-  const c = document.createElement('canvas');
-  const scale = crop === 'nid' ? Math.min(2.5, 1000 / sw) : crop === 'box' ? Math.min(2, 900 / sw) : Math.min(1, 1280 / sw);
+  const key = crop || 'full';
+  const c = (SK.cv = SK.cv || {})[key] || (SK.cv[key] = document.createElement('canvas'));
+  const slow = !skDet; // ZXing على المعالج: صورة أصغر = قراءة أسرع
+  const scale = crop === 'nid' ? Math.min(2.5, 1000 / sw) : crop === 'box' ? Math.min(2, (slow ? 640 : 900) / sw) : Math.min(1, (slow ? 800 : 1280) / sw);
   c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
@@ -1634,9 +1641,13 @@ async function skLoop() {
     try {
       // بالتبادل: الصورة كلها، والإطار بس مكبّر (علشان QR الموبايل الصغير يتقري من بعيد)
       SK.tick = (SK.tick || 0) + 1;
-      const c = SK.tick % 2 && SK.mode === 'code' ? skFrame('box') : skFrame(false);
+      let txt = '', c = null;
+      if (SK.mode === 'code') {
+        c = skFrame('box');
+        if (c) txt = await skBarcode(c, true);
+        if (!txt && (skDet || SK.tick % 2 === 0)) { const f = skFrame(false); if (f) { c = f; txt = await skBarcode(f, false); } }
+      } else { c = skFrame(false); if (c) txt = await skBarcode(c, false); }
       if (c) {
-        const txt = await skBarcode(c);
         const raw = toLatin(txt || '').toUpperCase();
         const m = raw.match(CODE_RE);
         const digits = raw.replace(/\D/g, '');
@@ -1650,7 +1661,7 @@ async function skLoop() {
       skDiag();
     } catch (_) {}
   }
-  SK.timer = setTimeout(skLoop, 280);
+  SK.timer = setTimeout(skLoop, skDet ? 60 : 120);
 }
 async function skOcrInit() {
   if (SK.ocr || SK.ocrLoading) return;
@@ -1685,6 +1696,7 @@ async function skSubmit(v, how) {
   SK.last[key] = Date.now();
   SK.busy = true;
   try { navigator.vibrate && navigator.vibrate(60); } catch (_) {}
+  skBeep(); skWait();
   const body = { cityId: S.cityId };
   const code = raw.match(CODE_RE);
   if (code) body.code = code[0];
@@ -1714,6 +1726,23 @@ async function skSubmit(v, how) {
     if (/الجلسة|صلاحياتك/.test(e.message)) return skFatal(e.message);
     skShow(false, 'تعذر تسجيل الحضور', esc(e.message));
   } finally { SK.busy = false; }
+}
+// صوت قصير لحظة القراءة
+function skBeep() {
+  try {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    const ac = SK.ac || (SK.ac = new A()); const o = ac.createOscillator(); const g = ac.createGain();
+    o.frequency.value = 1150; g.gain.setValueAtTime(0.18, ac.currentTime); g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.15);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.16);
+  } catch (_) {}
+}
+// شاشة انتظار فورية بعد القراءة مباشرة (السيرفر بياخد ثانية أو اتنين)
+function skWait() {
+  const old = document.getElementById('skRes'); if (old) old.remove();
+  clearTimeout(SK.resT);
+  const el = document.createElement('div'); el.className = 'sk-res'; el.id = 'skRes'; el.setAttribute('role', 'status');
+  el.innerHTML = '<div class="box"><div class="sk-spin"></div><h2>تمت القراءة</h2><p>جاري تسجيل حضورك، لحظات من فضلك…</p></div>';
+  document.getElementById('sk').appendChild(el);
 }
 function skShow(ok, title, msg, tickets, bad) {
   const box = document.querySelector('#sk .sk-cam');
