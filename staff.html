@@ -547,7 +547,7 @@ function showReception() {
         <label class="check"><input type="checkbox" id="skAuto" ${SK.auto() ? 'checked' : ''}> يفتح تلقائياً على هذا الجهاز</label></div>` : ''}
       <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
       <div class="prt">🖨 <label class="check"><input type="checkbox" id="autoPrint" ${PR.auto ? 'checked' : ''}> طباعة تذكرة تلقائياً عند «حضر»</label>
-        <label>عرض الورق <select id="paper">${[['80', 'حرارية 80 مم'], ['58', 'حرارية 58 مم'], ['a4', 'A4'], ['a5', 'A5'], ['auto', 'أي مقاس (حسب الطابعة)']].map(([v, n]) => `<option value="${v}" ${PR.paper === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>عرض الورق <select id="paper">${[['80', 'حرارية 80 مم'], ['58', 'حرارية 58 مم'], ['p80', '80 مم على طابعة عادية (درج 1)'], ['a4', 'A4'], ['a5', 'A5'], ['auto', 'أي مقاس (حسب الطابعة)']].map(([v, n]) => `<option value="${v}" ${PR.paper === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <span class="usbp" id="usbp"></span></div>
       <div id="rmsg"></div>
       <div class="filters" id="rf"></div>
@@ -740,15 +740,17 @@ function printTicketHtml(t) {
   const thermal = P === '80' || P === '58';
   const sheet = P === 'a4' || P === 'a5';
   const w = P === '58' ? 48 : 72; // المساحة اللي بتتطبع فعلاً في الحرارية
-  const pageRule = thermal ? `size: ${P}mm auto; margin: 0;` : sheet ? `size: ${P.toUpperCase()} portrait; margin: 12mm;` : 'margin: 4mm;';
-  const bodyRule = thermal ? `width: ${w}mm; margin: 0 auto; padding: 3mm 0 6mm;`
+  // p80: ورق بعرض 80 مم في درج طابعة عادية (ليزر/حبر) → مقاس ثابت 80×160 مم علشان الطابعة تعرف تسحب الورقة
+  const roll80 = P === 'p80';
+  const pageRule = roll80 ? 'size: 80mm 160mm; margin: 0;' : thermal ? `size: ${P}mm auto; margin: 0;` : sheet ? `size: ${P.toUpperCase()} portrait; margin: 12mm;` : 'margin: 4mm;';
+  const bodyRule = roll80 ? 'width: 70mm; margin: 0 auto; padding: 4mm 0 2mm;' : thermal ? `width: ${w}mm; margin: 0 auto; padding: 3mm 0 6mm;`
     : sheet ? `width: ${P === 'a4' ? 92 : 82}mm; margin: 0 auto; padding: 5mm 6mm 6mm; border: .4mm dashed #000; border-radius: 3mm;`
     : 'width: 100%; max-width: 90mm; margin: 0 auto; padding: 2mm 0 5mm;';
-  const qrW = P === '58' ? '22mm' : thermal || sheet ? '26mm' : 'min(26mm, 38vw)';
+  const qrW = P === '58' ? '22mm' : thermal || sheet || roll80 ? '24mm' : 'min(26mm, 38vw)';
   const rateUrl = new URL('index.html#/rate/' + encodeURIComponent(t.code), location.href).href;
   const qr = qrDataUrl(rateUrl);
   const logo = new URL('icons/logo.png', location.href).href;
-  const big = P === '58' ? '18mm' : thermal || sheet ? '24mm' : 'min(24mm, 20vw)';
+  const big = P === '58' ? '18mm' : roll80 ? '22mm' : thermal || sheet ? '24mm' : 'min(24mm, 20vw)';
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.queueNo)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
