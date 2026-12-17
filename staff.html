@@ -559,7 +559,7 @@ function showReception() {
   const q = document.getElementById('rq');
   q.oninput = () => { RC.q = q.value; renderToday(); };
   document.getElementById('autoPrint').onchange = (e) => { PR.auto = e.target.checked; keepPR(); };
-  document.getElementById('paper').onchange = (e) => { PR.paper = e.target.value; keepPR(); };
+  document.getElementById('paper').onchange = (e) => { PR.paper = e.target.value; keepPR(); paintUsb(); };
   paintUsb();
   q.focus();
   document.getElementById('ref').onclick = () => loadToday(true);
@@ -636,7 +636,7 @@ function renderToday() {
 // ---------- تذكرة الطابعة الحرارية ----------
 // تذكرة صغيرة: رقم الدور كبير، والخدمة، ووقت الوصول، والموعد، وعدد اللي قدامه،
 // وكود QR يفتح صفحة تقييم الخدمة على رقم الحجز. المقاس 80 أو 58 مم.
-const PR = { auto: false, paper: '80' };
+const PR = { auto: false, paper: '80', tray: 'auto' };
 try { Object.assign(PR, JSON.parse(localStorage.getItem('cb-print') || '{}')); } catch (_) {}
 const keepPR = () => { try { localStorage.setItem('cb-print', JSON.stringify(PR)); } catch (_) {} };
 function qrDataUrl(text) {
@@ -656,6 +656,16 @@ function timeAr(v) {
 // لو فيه طابعة حرارية متوصلة بالـ USB (أو OTG في التابلت/الموبايل) التذكرة بتطبع عليها مباشرة من غير نافذة طباعة.
 // غير كده بنرجع للطباعة العادية بتاعة المتصفح.
 function usbReady() { return !!(window.USBPRINT && USBPRINT.status().connected); }
+// إزاي نطبع على طابعة الـ USB المتوصلة: escpos (حرارية) أو pcl (طابعة عادية ليزر/حبر) — أو null = الطباعة العادية من النظام
+function usbMode() {
+  if (!usbReady()) return null;
+  const k = USBPRINT.status().kind;
+  if (k === 'pcl') return 'pcl';
+  if (k === 'escpos') return 'escpos';
+  if (k === 'gdi') return null;
+  return PR.paper === '80' || PR.paper === '58' ? 'escpos' : 'pcl';
+}
+async function usbPrint(t) { return USBPRINT.printCanvas(await ticketCanvas(t), { lang: usbMode(), paper: PR.paper, tray: PR.tray }); }
 function paintUsb() {
   const el = document.getElementById('usbp');
   if (!el) return;
@@ -667,13 +677,18 @@ function paintUsb() {
     return;
   }
   const st = USBPRINT.status();
+  const kindTxt = { pcl: 'طابعة عادية · طباعة مباشرة بدون نافذة', escpos: 'طابعة حرارية', gdi: '⚠️ محتاجة درايفر: هتُستخدم نافذة الطباعة', unknown: '' }[st.kind] || '';
+  const trayRow = st.connected && usbMode() === 'pcl'
+    ? ` <label>الدرج <select id="ptray">${[['auto', 'درج 1 (تلقائي حسب الطابعة: رقم ' + USBPRINT.trayAuto() + ')'], ['4', 'رقم 4 (درج 1 في HP)'], ['8', 'رقم 8 (الدرج متعدد الأغراض)'], ['2', 'رقم 2 (تغذية يدوية)'], ['1', 'رقم 1 (الدرج الرئيسي)'], ['7', 'رقم 7 (الطابعة تختار)']].map(([v, n]) => `<option value="${v}" ${String(PR.tray || 'auto') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : '';
   el.innerHTML = st.connected
-    ? `<b class="ok">🟢 ${esc(st.name)}</b> <button class="btn ghost small" id="usbTest">طباعة تجريبية</button> <button class="btn ghost small" id="usbOff">فصل</button>`
+    ? `<b class="ok">🟢 ${esc(st.name)}</b>${kindTxt ? ' <small class="hint">' + kindTxt + '</small>' : ''}${trayRow} <button class="btn ghost small" id="usbTest">طباعة تجريبية</button> <button class="btn ghost small" id="usbOff">فصل</button>`
     : `<button class="btn ghost small" id="usbPick">🔌 توصيل طابعة USB / OTG</button>`;
   const pk = document.getElementById('usbPick');
   if (pk) pk.onclick = async () => { try { await USBPRINT.pick(); flashUsb('تم توصيل الطابعة: ' + USBPRINT.status().name); } catch (e) { if (!/No device selected|NotFoundError/i.test(e.message + e.name)) flashUsb(e.message, true); } };
   const ts = document.getElementById('usbTest');
   if (ts) ts.onclick = () => printTicket({ queueNo: 'A-01', serviceName: 'طباعة تجريبية', code: 'TEST-0000', date: cairoToday(), arrivedAt: new Date().toTimeString().slice(0, 5), ahead: 0, cityName: cityName() });
+  const tr = document.getElementById('ptray');
+  if (tr) tr.onchange = (e) => { PR.tray = e.target.value; keepPR(); };
   const of = document.getElementById('usbOff');
   if (of) of.onclick = () => USBPRINT.forget();
 }
@@ -731,8 +746,8 @@ async function ticketCanvas(t) {
   return out;
 }
 async function printTicket(t) {
-  if (usbReady() && (PR.paper === '80' || PR.paper === '58')) {
-    try { await USBPRINT.printCanvas(await ticketCanvas(t)); return; }
+  if (usbMode()) {
+    try { await usbPrint(t); return; }
     catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message + ' — جاري الطباعة العادية', true); }
   }
   printTicketHtml(t);
@@ -1712,14 +1727,14 @@ async function skSubmit(v, how) {
     if (ok.length) {
       const name = (ok[0].name || '').trim();
       // الطباعة: لو «طباعة تذكرة تلقائياً» متعلمة (أو فيه طابعة USB حرارية جاهزة)
-      const usbT = usbReady() && (PR.paper === '80' || PR.paper === '58');
+      const usbT = !!usbMode();
       const doPrint = PR.auto || usbT;
       skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
         (doPrint ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
       if (doPrint) {
         const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
         const tk = (x) => ({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() });
-        if (usbT) { for (const x of ok) { try { await USBPRINT.printCanvas(await ticketCanvas(tk(x))); } catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message, true); printTicketHtml(tk(x)); break; } } }
+        if (usbT) { for (const x of ok) { try { await usbPrint(tk(x)); } catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message, true); printTicketHtml(tk(x)); break; } } }
         else printTicketHtml(tk(ok[0])); // طابعة عادية/شبكة/بلوتوث: من نظام الطباعة (تذكرة واحدة لكل مرة)
       }
       try {
@@ -2207,7 +2222,7 @@ if (S && S.token) {
 </script>
 <div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة · جميع الحقوق محفوظة</span></div>
 <script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });
-(function () { const sc = document.createElement('script'); sc.src = 'usbprint.js?v=2'; document.head.appendChild(sc); })();
+(function () { const sc = document.createElement('script'); sc.src = 'usbprint.js?v=3'; document.head.appendChild(sc); })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
