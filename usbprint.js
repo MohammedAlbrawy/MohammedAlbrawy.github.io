@@ -88,4 +88,5 @@
     }
   };
   window.USBPRINT = U;
+  window.dispatchEvent(new Event('usbprint-ready'));
 })();

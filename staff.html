@@ -547,7 +547,7 @@ function showReception() {
         <label class="check"><input type="checkbox" id="skAuto" ${SK.auto() ? 'checked' : ''}> يفتح تلقائياً على هذا الجهاز</label></div>` : ''}
       <p class="hint">طابق اسم المواطن ورقمه القومي مع أصل البطاقة، ثم اضغط «حضر» ليدخل انتظار الشباك المختص بالخدمة تلقائياً. الحجز الذي يتأخر صاحبه أكثر من ${arNum(RC.grace)} دقائق عن موعده يُلغى تلقائياً.</p>
       <div class="prt">🖨 <label class="check"><input type="checkbox" id="autoPrint" ${PR.auto ? 'checked' : ''}> طباعة تذكرة تلقائياً عند «حضر»</label>
-        <label>عرض الورق <select id="paper"><option value="80" ${PR.paper === '80' ? 'selected' : ''}>80 مم</option><option value="58" ${PR.paper === '58' ? 'selected' : ''}>58 مم</option></select></label>
+        <label>عرض الورق <select id="paper">${[['80', 'حرارية 80 مم'], ['58', 'حرارية 58 مم'], ['a4', 'A4'], ['a5', 'A5'], ['auto', 'أي مقاس (حسب الطابعة)']].map(([v, n]) => `<option value="${v}" ${PR.paper === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <span class="usbp" id="usbp"></span></div>
       <div id="rmsg"></div>
       <div class="filters" id="rf"></div>
@@ -656,7 +656,13 @@ function usbReady() { return !!(window.USBPRINT && USBPRINT.status().connected);
 function paintUsb() {
   const el = document.getElementById('usbp');
   if (!el) return;
-  if (!window.USBPRINT || !USBPRINT.supported()) { el.innerHTML = '<small class="hint">الطباعة المباشرة على USB غير مدعومة في هذا المتصفح؛ تُستخدم الطباعة العادية.</small>'; return; }
+  if (!window.USBPRINT) { el.innerHTML = '<small class="hint">جاري تجهيز الطباعة…</small>'; return; }
+  if (!USBPRINT.supported()) {
+    const why = !window.isSecureContext ? 'افتح البرنامج من رابط https' : /SamsungBrowser/i.test(navigator.userAgent) ? 'متصفح سامسونج لا يدعمها؛ افتح البرنامج من Chrome أو من تطبيق الإدارة'
+      : /iPhone|iPad|Macintosh.*Mobile/i.test(navigator.userAgent) ? 'أجهزة آبل لا تدعمها' : /Firefox/i.test(navigator.userAgent) ? 'فايرفوكس لا يدعمها؛ استخدم Chrome أو Edge' : 'استخدم Chrome أو Edge';
+    el.innerHTML = '<small class="hint">الطباعة المباشرة على USB غير متاحة هنا (' + why + ')؛ تُستخدم الطباعة العادية.</small>';
+    return;
+  }
   const st = USBPRINT.status();
   el.innerHTML = st.connected
     ? `<b class="ok">🟢 ${esc(st.name)}</b> <button class="btn ghost small" id="usbTest">طباعة تجريبية</button> <button class="btn ghost small" id="usbOff">فصل</button>`
@@ -671,11 +677,13 @@ function paintUsb() {
 function flashUsb(m, bad) { if (typeof flash === 'function') flash(m, bad); }
 (function usbInit() {
   const go = () => {
-    if (!window.USBPRINT) return;
+    if (!window.USBPRINT || window.__usbGo) return;
+    window.__usbGo = true;
     USBPRINT.onChange((st) => { paintUsb(); if (st.connected) flashUsb('🖨 تم التعرف على الطابعة: ' + st.name); });
+    paintUsb(); // الملف بيتحمل بعد ما الصفحة اترسمت
     USBPRINT.auto();
   };
-  if (window.USBPRINT) go(); else window.addEventListener('load', go);
+  if (window.USBPRINT) go(); else { window.addEventListener('usbprint-ready', go, { once: true }); window.addEventListener('load', () => { if (window.USBPRINT && !window.__usbGo) go(); }); }
 })();
 // التذكرة كصورة بعرض الطابعة (58 مم = 384 نقطة، 80 مم = 576 نقطة)
 async function ticketCanvas(t) {
@@ -720,36 +728,45 @@ async function ticketCanvas(t) {
   return out;
 }
 async function printTicket(t) {
-  if (usbReady()) {
+  if (usbReady() && (PR.paper === '80' || PR.paper === '58')) {
     try { await USBPRINT.printCanvas(await ticketCanvas(t)); return; }
     catch (e) { flashUsb('تعذر الطباعة على طابعة USB: ' + e.message + ' — جاري الطباعة العادية', true); }
   }
   printTicketHtml(t);
 }
 function printTicketHtml(t) {
-  const w = PR.paper === '58' ? 48 : 72; // المساحة اللي بتتطبع فعلاً
+  // الورق: حرارية 80/58 (الأساس)، أو ورقة عادية A4/A5، أو «أي مقاس» = التذكرة بتاخد عرض الورقة اللي في الطابعة (بحد أقصى 90 مم)
+  const P = PR.paper;
+  const thermal = P === '80' || P === '58';
+  const sheet = P === 'a4' || P === 'a5';
+  const w = P === '58' ? 48 : 72; // المساحة اللي بتتطبع فعلاً في الحرارية
+  const pageRule = thermal ? `size: ${P}mm auto; margin: 0;` : sheet ? `size: ${P.toUpperCase()} portrait; margin: 12mm;` : 'margin: 4mm;';
+  const bodyRule = thermal ? `width: ${w}mm; margin: 0 auto; padding: 3mm 0 6mm;`
+    : sheet ? `width: ${P === 'a4' ? 92 : 82}mm; margin: 0 auto; padding: 5mm 6mm 6mm; border: .4mm dashed #000; border-radius: 3mm;`
+    : 'width: 100%; max-width: 90mm; margin: 0 auto; padding: 2mm 0 5mm;';
+  const qrW = P === '58' ? '22mm' : thermal || sheet ? '26mm' : 'min(26mm, 38vw)';
   const rateUrl = new URL('index.html#/rate/' + encodeURIComponent(t.code), location.href).href;
   const qr = qrDataUrl(rateUrl);
   const logo = new URL('icons/logo.png', location.href).href;
-  const big = PR.paper === '58' ? 18 : 24;
+  const big = P === '58' ? '18mm' : thermal || sheet ? '24mm' : 'min(24mm, 20vw)';
   const html = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${esc(t.queueNo)}</title>
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
-  @page { size: ${PR.paper}mm auto; margin: 0; }
+  @page { ${pageRule} }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: ${w}mm; margin: 0 auto; padding: 3mm 0 6mm; font-family: Tajawal, Tahoma, Arial, sans-serif; color: #000; text-align: center; font-size: 3.3mm; }
+  body { ${bodyRule} font-family: Tajawal, Tahoma, Arial, sans-serif; color: #000; text-align: center; font-size: 3.3mm; }
   img.logo { width: 11mm; }
   .org { font-weight: 700; font-size: 3.4mm; margin-top: 1mm; }
   .city { font-size: 3.2mm; }
   hr { border: 0; border-top: .35mm dashed #000; margin: 2mm 0; }
   .lbl { font-size: 3.2mm; }
-  .q { font-size: ${big}mm; font-weight: 800; line-height: 1.05; direction: ltr; letter-spacing: .5mm; }
+  .q { font-size: ${big}; font-weight: 800; line-height: 1.05; direction: ltr; letter-spacing: .5mm; }
   .svc { font-weight: 700; font-size: 3.6mm; margin-top: 1mm; }
   table { width: 100%; border-collapse: collapse; margin-top: 1mm; font-size: 3.3mm; }
   td { padding: .7mm 0; text-align: right; } td:last-child { text-align: left; font-weight: 700; }
   .ahead { border: .4mm solid #000; border-radius: 1.5mm; padding: 1.5mm; margin-top: 2mm; font-size: 3.8mm; font-weight: 700; }
   .code { direction: ltr; font-size: 2.8mm; margin-top: 1mm; }
-  img.qr { width: ${PR.paper === '58' ? 22 : 26}mm; margin-top: 2mm; image-rendering: pixelated; }
+  img.qr { width: ${qrW}; margin-top: 2mm; image-rendering: pixelated; }
   .foot { font-size: 2.6mm; margin-top: 1mm; }
 </style></head><body>
   <img class="logo" src="${esc(logo)}" alt="">
@@ -1663,12 +1680,12 @@ async function skSubmit(v, how) {
     const bad = r.results.filter((x) => x.error);
     if (ok.length) {
       const name = (ok[0].name || '').trim();
-      if (usbReady()) {
+      if (usbReady() && (PR.paper === '80' || PR.paper === '58')) {
         const now = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' });
         for (const x of ok) { try { await USBPRINT.printCanvas(await ticketCanvas({ queueNo: x.queueNo, serviceName: x.serviceName, code: x.code, date: cairoToday(), arrivedAt: now, slot: x.slot, ahead: x.ahead || 0, cityName: cityName() })); } catch (_) {} }
       }
       skShow(true, (name ? 'أهلاً ' + name + '، ' : '') + (ok.every((x) => x.already) ? 'حضورك مسجل بالفعل' : 'تم تسجيل حضورك'),
-        (usbReady() ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
+        (usbReady() && (PR.paper === '80' || PR.paper === '58') ? 'خذ التذكرة من الطابعة. ' : '') + 'تابع النداء على شاشة الانتظار وستصلك رسالة على التطبيق عند النداء', ok, bad);
       try {
         const u = new SpeechSynthesisUtterance('تم تسجيل حضورك. رقم دورك ' + ok.map((x) => String(x.queueNo).replace('-', ' ')).join(' و '));
         u.lang = 'ar-EG'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
@@ -2137,7 +2154,7 @@ if (S && S.token) {
 </script>
 <div class="wm" aria-hidden="true"><img src="icons/logo.png" alt=""><span>© <span class="wm-yr"></span> نظم معلومات هيئة المجتمعات العمرانية الجديدة · جميع الحقوق محفوظة</span></div>
 <script>document.querySelectorAll('.wm-yr').forEach((e) => { e.textContent = new Date().toLocaleDateString('ar-EG', { year: 'numeric', timeZone: 'Africa/Cairo' }); });
-(function () { const sc = document.createElement('script'); sc.src = 'usbprint.js?v=1'; document.head.appendChild(sc); })();
+(function () { const sc = document.createElement('script'); sc.src = 'usbprint.js?v=2'; document.head.appendChild(sc); })();
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
