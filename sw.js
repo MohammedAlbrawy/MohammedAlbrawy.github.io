@@ -1,6 +1,6 @@
 // بيخلي الصفحة تفتح حتى لو النت ضعيف أو مقطوع، وبيجيب أحدث نسخة لما النت يبقى متاح.
 // طلبات السيرفر (script.google.com) مبتتخزنش أبدًا.
-const CACHE = 'cb-shell-v24';
+const CACHE = 'cb-shell-v25';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-round-192.png', './icons/app-booking-192.png', './icons/app-staff-192.png', './icons/icon-round-512.png', './icons/logo.png'];
 
 self.addEventListener('install', (e) => {

@@ -334,6 +334,7 @@
   .sk-cam .scan { position: absolute; inset-inline: 0; height: 3px; background: #7DBE57; box-shadow: 0 0 12px #7DBE57; top: 20%; animation: skscan 2.2s ease-in-out infinite alternate; }
   @keyframes skscan { to { top: 80%; } }
   @media (prefers-reduced-motion: reduce) { .sk-cam .scan { animation: none; display: none; } }
+  .sk-cam .diag { position: absolute; top: 8px; inset-inline-start: 10px; font-size: 11.5px; color: rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .35); border-radius: 6px; padding: 2px 6px; direction: rtl; }
   .sk-cam .off { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; font-size: 18px; color: #F6C2BD; }
   .sk-side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .sk-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1458,7 +1459,7 @@ async function startSelfKiosk(auto) {
     <div class="sk-top"><img src="icons/logo.png" alt=""><h1>سجّل حضورك بنفسك · ${esc(cityName())}<small>مركز خدمات المواطنين · نحو مدن ذكية ومستدامة</small></h1><div class="clk" id="skClk"></div></div>
     <div class="sk-main">
       <div class="sk-cam"><video id="skV" playsinline muted autoplay></video><div class="frame code" id="skF"></div><div class="scan"></div>
-        <div class="cap" id="skCap">اعرض QR أو باركود كارت الحجز أمام الكاميرا</div></div>
+        <div class="cap" id="skCap">اعرض QR أو باركود كارت الحجز أمام الكاميرا</div><div class="diag" id="skDiag"></div></div>
       <div class="sk-side">
         <div class="sk-modes">
           <button type="button" data-m="code" aria-pressed="true">📱 كارت الحجز<small>QR أو باركود (موبايل أو ورق)</small></button>
@@ -1527,6 +1528,8 @@ async function skCamera(pick) {
   SK.cam = { deviceId: set.deviceId || '', label: tr.label || '', facing: skFacing(set, tr.label) };
   // الكاميرا الأمامية وكاميرا الويب بتتعرض معكوسة زي المراية، والخلفية زي ما هي
   document.getElementById('sk').style.setProperty('--mir', SK.cam.facing === 'back' ? '1' : '-1');
+  // فوكس تلقائي مستمر (الكاميرا الخلفية في التابلت)
+  try { const cap = tr.getCapabilities ? tr.getCapabilities() : {}; if (cap.focusMode && cap.focusMode.includes('continuous')) await tr.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }); } catch (_) {}
   v.srcObject = SK.stream;
   await v.play().catch(() => {});
   clearTimeout(SK.timer); skLoop();
@@ -1595,12 +1598,20 @@ async function skBarcode(canvas) {
   }
   return '';
 }
+// سطر صغير للموظف: القارئ المستخدم ودقة الكاميرا (للتأكد إن كل حاجة شغالة)
+function skDiag() {
+  const el = document.getElementById('skDiag'); const v = document.getElementById('skV');
+  if (!el || !v) return;
+  const eng = skDet ? 'قارئ الجهاز' : skZx ? 'ZXing' : 'جاري تحميل القارئ…';
+  el.textContent = eng + ' · ' + (v.videoWidth ? v.videoWidth + '×' + v.videoHeight : 'لا توجد صورة من الكاميرا');
+}
 function skFrame(crop) {
   const v = document.getElementById('skV');
   if (!v || !v.videoWidth) return null;
   const W = v.videoWidth, H = v.videoHeight;
   let sx = 0, sy = 0, sw = W, sh = H;
   if (crop) { // نفس مكان الإطار الظاهر (الفيديو object-fit: cover)
+    if (!document.getElementById('skF')) return null;
     const box = v.getBoundingClientRect(); const fr = document.getElementById('skF').getBoundingClientRect();
     const k = Math.max(box.width / W, box.height / H); const ox = (box.width - W * k) / 2, oy = (box.height - H * k) / 2;
     const mir = getComputedStyle(document.getElementById('sk')).getPropertyValue('--mir').trim() === '-1';
@@ -1610,7 +1621,7 @@ function skFrame(crop) {
     if (crop === 'nid') { sx += sw * 0.04; sy += sh * 0.66; sw *= 0.92; sh *= 0.30; }
   }
   const c = document.createElement('canvas');
-  const scale = crop === 'nid' ? Math.min(2.5, 1000 / sw) : Math.min(1, 1280 / sw);
+  const scale = crop === 'nid' ? Math.min(2.5, 1000 / sw) : crop === 'box' ? Math.min(2, 900 / sw) : Math.min(1, 1280 / sw);
   c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
   const g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
@@ -1621,7 +1632,9 @@ async function skLoop() {
   if (!SK.on) return;
   if (!SK.busy && !document.getElementById('skRes')) {
     try {
-      const c = skFrame(false);
+      // بالتبادل: الصورة كلها، والإطار بس مكبّر (علشان QR الموبايل الصغير يتقري من بعيد)
+      SK.tick = (SK.tick || 0) + 1;
+      const c = SK.tick % 2 && SK.mode === 'code' ? skFrame('box') : skFrame(false);
       if (c) {
         const txt = await skBarcode(c);
         const raw = toLatin(txt || '').toUpperCase();
@@ -1629,8 +1642,12 @@ async function skLoop() {
         const digits = raw.replace(/\D/g, '');
         if (m) skSubmit(m[0], 'scan');
         else if (digits.length === 14 && nidOk(digits)) skSubmit(digits, 'scan');
-        else if (SK.mode === 'card') skOcr();
+        else if (raw && raw !== SK.lastUnknown) { // كود اتقري بس مش كارت حجز: نقول للمواطن بدل ما الشاشة تفضل ساكتة
+          SK.lastUnknown = raw; setTimeout(() => { if (SK.lastUnknown === raw) SK.lastUnknown = ''; }, 8000);
+          skShow(false, 'هذا الكود ليس كارت حجز', 'اعرض QR أو باركود <b>كارت الحجز</b> من «حجوزاتي» في تطبيق «حجز ميعاد»، أو اكتب كود الحجز.');
+        } else if (SK.mode === 'card') skOcr();
       }
+      skDiag();
     } catch (_) {}
   }
   SK.timer = setTimeout(skLoop, 280);
